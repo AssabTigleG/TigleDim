@@ -1,6 +1,6 @@
 # Learnings
 
-Engineering conventions distilled from LumiTray development and verification. Points are strictly chronological, single-sentence imperatives without categorical subheadings.
+Engineering conventions distilled from TigleDim development and verification. Points are strictly chronological, single-sentence imperatives without categorical subheadings.
 
 ## 2026-12-07
 

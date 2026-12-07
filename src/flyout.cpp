@@ -5,11 +5,11 @@
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "advapi32.lib")
 
-namespace LumiTray {
+namespace TigleDim {
 
 namespace {
 
-constexpr wchar_t FLYOUT_CLASS[] = L"LumiTrayFlyoutClass";
+constexpr wchar_t FLYOUT_CLASS[] = L"TigleDimFlyoutClass";
 constexpr UINT_PTR APPLY_TIMER_ID = 1;
 constexpr int MAX_SLIDERS = kMaxMonitors * 2;
 
@@ -194,7 +194,7 @@ void DrawFlyout(HWND hwnd, HDC hdc, const FlyoutState* st) {
 
     const int pad = Scale(st, 16);
     RECT titleRc = { pad, Scale(st, 10), st->syncRect.left - Scale(st, 8), Scale(st, 34) };
-    DrawTextW(hdcBack, L"LumiTray", -1, &titleRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    DrawTextW(hdcBack, L"TigleDim", -1, &titleRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
     // Sync All pill button
     bool sync = (st->config && st->config->syncAll);
@@ -424,7 +424,7 @@ HWND CreateFlyoutWindow(HINSTANCE hInstance, HWND hwndOwner, MonitorList* monito
     HWND hwnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
         FLYOUT_CLASS,
-        L"LumiTray",
+        L"TigleDim",
         WS_POPUP,
         0, 0, 320, 160,
         hwndOwner, nullptr, hInstance, st);
@@ -470,4 +470,4 @@ bool IsFlyoutVisible(HWND hwndFlyout) {
     return hwndFlyout && IsWindowVisible(hwndFlyout);
 }
 
-} // namespace LumiTray
+} // namespace TigleDim

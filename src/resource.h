@@ -1,3 +1,3 @@
 #pragma once
 
-#define IDI_LUMITRAY 101
+#define IDI_TIGLEDIM 101

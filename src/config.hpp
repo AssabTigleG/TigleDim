@@ -1,7 +1,7 @@
 #pragma once
 #include <windows.h>
 
-namespace LumiTray {
+namespace TigleDim {
 
 struct AppConfig {
     UINT upModifiers = MOD_CONTROL | MOD_ALT;
@@ -20,4 +20,4 @@ struct AppConfig {
 void LoadConfig(AppConfig* cfg);
 bool SaveConfigBool(const wchar_t* key, bool value);
 
-} // namespace LumiTray
+} // namespace TigleDim

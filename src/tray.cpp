@@ -6,12 +6,12 @@
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "advapi32.lib")
 
-namespace LumiTray {
+namespace TigleDim {
 
 constexpr UINT TRAY_ICON_UID = 1;
 constexpr wchar_t RUN_KEY_PATH[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-constexpr wchar_t RUN_VALUE_NAME[] = L"LumiTray";
-constexpr wchar_t APP_KEY_PATH[] = L"Software\\LumiTray";
+constexpr wchar_t RUN_VALUE_NAME[] = L"TigleDim";
+constexpr wchar_t APP_KEY_PATH[] = L"Software\\TigleDim";
 constexpr wchar_t STARTUP_INIT_VALUE[] = L"StartupConfigured";
 
 static bool SetStartupEnabled(bool enable) {
@@ -90,13 +90,13 @@ bool AddTrayIcon(HWND hwnd) {
 
     HICON hCustom = static_cast<HICON>(LoadImageW(
         GetModuleHandleW(nullptr),
-        MAKEINTRESOURCEW(IDI_LUMITRAY),
+        MAKEINTRESOURCEW(IDI_TIGLEDIM),
         IMAGE_ICON,
         GetSystemMetrics(SM_CXSMICON),
         GetSystemMetrics(SM_CYSMICON),
         LR_DEFAULTCOLOR));
     nid.hIcon = hCustom ? hCustom : LoadIconW(nullptr, IDI_APPLICATION);
-    StrCopy(nid.szTip, _countof(nid.szTip), L"LumiTray (Click for sliders)");
+    StrCopy(nid.szTip, _countof(nid.szTip), L"TigleDim (Click for sliders)");
 
     return Shell_NotifyIconW(NIM_ADD, &nid) == TRUE;
 }
@@ -124,11 +124,11 @@ void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast) {
     AppendMenuW(hMenu, MF_STRING | (IsStartupEnabled() ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_STARTUP, L"Start with Windows");
     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(hMenu, MF_STRING, ID_TRAY_RELOAD_CONFIG, L"Reload Config");
-    AppendMenuW(hMenu, MF_STRING, ID_TRAY_EXIT, L"Exit LumiTray");
+    AppendMenuW(hMenu, MF_STRING, ID_TRAY_EXIT, L"Exit TigleDim");
 
     TrackPopupMenu(hMenu, TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, pt.x, pt.y, 0, hwnd, nullptr);
     PostMessageW(hwnd, WM_NULL, 0, 0);
     DestroyMenu(hMenu);
 }
 
-} // namespace LumiTray
+} // namespace TigleDim

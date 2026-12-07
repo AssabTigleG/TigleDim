@@ -1,4 +1,4 @@
 #include "resource.h"
 
-IDI_LUMITRAY ICON "lumitray.ico"
-1 24 "lumitray.manifest"
+IDI_TIGLEDIM ICON "tigledim.ico"
+1 24 "tigledim.manifest"

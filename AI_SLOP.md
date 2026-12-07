@@ -1,4 +1,4 @@
-1. Never include C++ STL headers (`<string>`, `<vector>`, `<filesystem>`) or enable `/EHsc` or `/GR` in LumiTray source files.
+1. Never include C++ STL headers (`<string>`, `<vector>`, `<filesystem>`) or enable `/EHsc` or `/GR` in TigleDim source files.
 2. Never link against CRT libraries (`libcmt`, `msvcrt`) or `delayimp.lib` when `/NODEFAULTLIB` is configured.
 3. Never issue synchronous DDC/CI `SetMonitorBrightness` or `SetMonitorContrast` calls on every `WM_MOUSEMOVE` without timer coalescing.
 4. Never define unprefixed ALL_CAPS constants that collide with `<windows.h>` macros such as `MAX_MONITORS`.

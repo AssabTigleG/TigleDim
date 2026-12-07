@@ -1,7 +1,7 @@
 #pragma once
 #include <windows.h>
 
-namespace LumiTray {
+namespace TigleDim {
 
 constexpr int kMaxMonitors = 8;
 
@@ -43,4 +43,4 @@ bool SetMonitorBrightnessPct(MonitorInfo* mon, int pct);
 // Sets contrast (0..100) for a single monitor and updates its cached value.
 bool SetMonitorContrastPct(MonitorInfo* mon, int pct);
 
-} // namespace LumiTray
+} // namespace TigleDim

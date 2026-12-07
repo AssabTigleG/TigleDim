@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(LumiTray LANGUAGES CXX)
+project(TigleDim LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,9 +16,9 @@ set(SOURCES
     src/resource.rc
 )
 
-add_executable(LumiTray WIN32 ${SOURCES})
+add_executable(TigleDim WIN32 ${SOURCES})
 
-target_link_libraries(LumiTray PRIVATE
+target_link_libraries(TigleDim PRIVATE
     kernel32
     user32
     gdi32
@@ -29,8 +29,8 @@ target_link_libraries(LumiTray PRIVATE
 
 if(MSVC)
     set_source_files_properties(src/crt_stubs.cpp PROPERTIES COMPILE_FLAGS "/GL-")
-    target_compile_options(LumiTray PRIVATE /O1 /Oi /GS- /GR- /GL /Gy /W4 /permissive- /utf-8)
-    set_target_properties(LumiTray PROPERTIES
+    target_compile_options(TigleDim PRIVATE /O1 /Oi /GS- /GR- /GL /Gy /W4 /permissive- /utf-8)
+    set_target_properties(TigleDim PROPERTIES
         LINK_FLAGS "/SUBSYSTEM:WINDOWS /NODEFAULTLIB /ENTRY:wWinMainCRTStartup /LTCG /OPT:REF /OPT:ICF"
     )
 endif()

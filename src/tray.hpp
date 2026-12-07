@@ -1,7 +1,7 @@
 #pragma once
 #include <windows.h>
 
-namespace LumiTray {
+namespace TigleDim {
 
 constexpr UINT WM_TRAYICON = WM_APP + 1;
 constexpr UINT ID_TRAY_SHOW_FLYOUT = 1001;
@@ -19,4 +19,4 @@ bool IsStartupEnabled();
 bool ToggleStartup();
 void EnsureDefaultStartup();
 
-} // namespace LumiTray
+} // namespace TigleDim

@@ -1,7 +1,7 @@
 #pragma once
 #include <windows.h>
 
-namespace LumiTray {
+namespace TigleDim {
 
 inline size_t StrLen(const wchar_t* s) {
     if (!s) return 0;
@@ -91,4 +91,4 @@ inline int ClampInt(int v, int lo, int hi) {
     return v;
 }
 
-} // namespace LumiTray
+} // namespace TigleDim

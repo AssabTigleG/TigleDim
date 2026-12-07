@@ -12,10 +12,10 @@ namespace {
 
 constexpr int HOTKEY_UP_ID = 201;
 constexpr int HOTKEY_DOWN_ID = 202;
-constexpr wchar_t MAIN_CLASS[] = L"LumiTrayMessageWindowClass";
+constexpr wchar_t MAIN_CLASS[] = L"TigleDimMessageWindowClass";
 
-LumiTray::AppConfig g_config;
-LumiTray::MonitorList g_monitors;
+TigleDim::AppConfig g_config;
+TigleDim::MonitorList g_monitors;
 HWND g_hwndFlyout = nullptr;
 
 void WriteStdout(const wchar_t* text) {
@@ -33,13 +33,13 @@ void WriteStdout(const wchar_t* text) {
 int RunCli(int argc, wchar_t** argv) {
     AttachConsole(ATTACH_PARENT_PROCESS);
 
-    LumiTray::MonitorList list;
-    LumiTray::EnumerateControllableMonitors(&list);
+    TigleDim::MonitorList list;
+    TigleDim::EnumerateControllableMonitors(&list);
 
     int exitCode = 0;
     const wchar_t* cmd = argv[1];
 
-    if (LumiTray::StrEqI(cmd, L"/get") || LumiTray::StrEqI(cmd, L"-get")) {
+    if (TigleDim::StrEqI(cmd, L"/get") || TigleDim::StrEqI(cmd, L"-get")) {
         if (list.count == 0) {
             WriteStdout(L"No controllable monitors found.\r\n");
         } else {
@@ -55,66 +55,66 @@ int RunCli(int argc, wchar_t** argv) {
                 WriteStdout(line);
             }
         }
-    } else if (LumiTray::StrEqI(cmd, L"/set") || LumiTray::StrEqI(cmd, L"-set")) {
+    } else if (TigleDim::StrEqI(cmd, L"/set") || TigleDim::StrEqI(cmd, L"-set")) {
         bool ok1 = false, ok2 = false;
         if (argc == 3) {
-            int val = LumiTray::ParseInt(argv[2], &ok1);
+            int val = TigleDim::ParseInt(argv[2], &ok1);
             if (!ok1) {
                 exitCode = 1;
             } else {
                 for (int i = 0; i < list.count; ++i) {
-                    LumiTray::SetMonitorBrightnessPct(&list.items[i], val);
+                    TigleDim::SetMonitorBrightnessPct(&list.items[i], val);
                 }
             }
         } else if (argc >= 4) {
-            int idx = LumiTray::ParseInt(argv[2], &ok1);
-            int val = LumiTray::ParseInt(argv[3], &ok2);
+            int idx = TigleDim::ParseInt(argv[2], &ok1);
+            int val = TigleDim::ParseInt(argv[3], &ok2);
             if (!ok1 || !ok2 || idx < 0 || idx >= list.count) {
                 exitCode = 1;
             } else {
-                LumiTray::SetMonitorBrightnessPct(&list.items[idx], val);
+                TigleDim::SetMonitorBrightnessPct(&list.items[idx], val);
             }
         } else {
             exitCode = 1;
         }
-    } else if (LumiTray::StrEqI(cmd, L"/contrast") || LumiTray::StrEqI(cmd, L"-contrast")) {
+    } else if (TigleDim::StrEqI(cmd, L"/contrast") || TigleDim::StrEqI(cmd, L"-contrast")) {
         bool ok1 = false, ok2 = false;
         if (argc == 3) {
-            int val = LumiTray::ParseInt(argv[2], &ok1);
+            int val = TigleDim::ParseInt(argv[2], &ok1);
             if (!ok1) {
                 exitCode = 1;
             } else {
                 for (int i = 0; i < list.count; ++i) {
-                    LumiTray::SetMonitorContrastPct(&list.items[i], val);
+                    TigleDim::SetMonitorContrastPct(&list.items[i], val);
                 }
             }
         } else if (argc >= 4) {
-            int idx = LumiTray::ParseInt(argv[2], &ok1);
-            int val = LumiTray::ParseInt(argv[3], &ok2);
+            int idx = TigleDim::ParseInt(argv[2], &ok1);
+            int val = TigleDim::ParseInt(argv[3], &ok2);
             if (!ok1 || !ok2 || idx < 0 || idx >= list.count) {
                 exitCode = 1;
             } else {
-                LumiTray::SetMonitorContrastPct(&list.items[idx], val);
+                TigleDim::SetMonitorContrastPct(&list.items[idx], val);
             }
         } else {
             exitCode = 1;
         }
-    } else if (LumiTray::StrEqI(cmd, L"/delta") || LumiTray::StrEqI(cmd, L"-delta")) {
+    } else if (TigleDim::StrEqI(cmd, L"/delta") || TigleDim::StrEqI(cmd, L"-delta")) {
         bool ok = false;
-        int delta = (argc >= 3) ? LumiTray::ParseInt(argv[2], &ok) : 0;
+        int delta = (argc >= 3) ? TigleDim::ParseInt(argv[2], &ok) : 0;
         if (!ok) {
             exitCode = 1;
         } else {
             for (int i = 0; i < list.count; ++i) {
-                LumiTray::SetMonitorBrightnessPct(&list.items[i], list.items[i].brightness + delta);
+                TigleDim::SetMonitorBrightnessPct(&list.items[i], list.items[i].brightness + delta);
             }
         }
     } else {
-        WriteStdout(L"Usage: LumiTray.exe [/get | /set [index] <0-100> | /contrast [index] <0-100> | /delta <+/-N>]\r\n");
+        WriteStdout(L"Usage: TigleDim.exe [/get | /set [index] <0-100> | /contrast [index] <0-100> | /delta <+/-N>]\r\n");
         exitCode = 1;
     }
 
-    LumiTray::ReleaseMonitors(&list);
+    TigleDim::ReleaseMonitors(&list);
     return exitCode;
 }
 
@@ -128,11 +128,11 @@ void RegisterHotkeys(HWND hwnd) {
 void StepBrightnessAll(int delta) {
     for (int i = 0; i < g_monitors.count; ++i) {
         if (g_monitors.items[i].supportsBrightness) {
-            LumiTray::SetMonitorBrightnessPct(&g_monitors.items[i], g_monitors.items[i].brightness + delta);
+            TigleDim::SetMonitorBrightnessPct(&g_monitors.items[i], g_monitors.items[i].brightness + delta);
         }
     }
-    if (LumiTray::IsFlyoutVisible(g_hwndFlyout)) {
-        LumiTray::RefreshFlyout(g_hwndFlyout);
+    if (TigleDim::IsFlyoutVisible(g_hwndFlyout)) {
+        TigleDim::RefreshFlyout(g_hwndFlyout);
     }
 }
 
@@ -147,66 +147,66 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
             return 0;
         }
 
-        case LumiTray::WM_TRAYICON: {
+        case TigleDim::WM_TRAYICON: {
             if (lParam == WM_LBUTTONUP) {
-                LumiTray::ToggleFlyout(g_hwndFlyout);
+                TigleDim::ToggleFlyout(g_hwndFlyout);
             } else if (lParam == WM_RBUTTONUP || lParam == WM_CONTEXTMENU) {
-                LumiTray::ShowTrayMenu(hwnd, g_config.syncAll, g_config.showContrast);
+                TigleDim::ShowTrayMenu(hwnd, g_config.syncAll, g_config.showContrast);
             }
             return 0;
         }
 
         case WM_DISPLAYCHANGE: {
-            LumiTray::EnumerateControllableMonitors(&g_monitors);
-            if (LumiTray::IsFlyoutVisible(g_hwndFlyout)) {
-                LumiTray::RefreshFlyout(g_hwndFlyout);
+            TigleDim::EnumerateControllableMonitors(&g_monitors);
+            if (TigleDim::IsFlyoutVisible(g_hwndFlyout)) {
+                TigleDim::RefreshFlyout(g_hwndFlyout);
             }
             return 0;
         }
 
         case WM_POWERBROADCAST: {
             if (wParam == PBT_APMRESUMEAUTOMATIC || wParam == PBT_APMRESUMESUSPEND) {
-                LumiTray::EnumerateControllableMonitors(&g_monitors);
+                TigleDim::EnumerateControllableMonitors(&g_monitors);
             }
             return TRUE;
         }
 
         case WM_COMMAND: {
             switch (LOWORD(wParam)) {
-                case LumiTray::ID_TRAY_SHOW_FLYOUT:
-                    LumiTray::ToggleFlyout(g_hwndFlyout);
+                case TigleDim::ID_TRAY_SHOW_FLYOUT:
+                    TigleDim::ToggleFlyout(g_hwndFlyout);
                     break;
-                case LumiTray::ID_TRAY_SYNC_ALL:
+                case TigleDim::ID_TRAY_SYNC_ALL:
                     g_config.syncAll = !g_config.syncAll;
-                    LumiTray::SaveConfigBool(L"SyncAll", g_config.syncAll);
-                    if (LumiTray::IsFlyoutVisible(g_hwndFlyout)) {
-                        LumiTray::RefreshFlyout(g_hwndFlyout);
+                    TigleDim::SaveConfigBool(L"SyncAll", g_config.syncAll);
+                    if (TigleDim::IsFlyoutVisible(g_hwndFlyout)) {
+                        TigleDim::RefreshFlyout(g_hwndFlyout);
                     }
                     break;
-                case LumiTray::ID_TRAY_SHOW_CONTRAST:
+                case TigleDim::ID_TRAY_SHOW_CONTRAST:
                     g_config.showContrast = !g_config.showContrast;
-                    LumiTray::SaveConfigBool(L"ShowContrast", g_config.showContrast);
-                    if (LumiTray::IsFlyoutVisible(g_hwndFlyout)) {
-                        LumiTray::RefreshFlyout(g_hwndFlyout);
+                    TigleDim::SaveConfigBool(L"ShowContrast", g_config.showContrast);
+                    if (TigleDim::IsFlyoutVisible(g_hwndFlyout)) {
+                        TigleDim::RefreshFlyout(g_hwndFlyout);
                     }
                     break;
-                case LumiTray::ID_TRAY_REFRESH:
-                    LumiTray::EnumerateControllableMonitors(&g_monitors);
-                    if (LumiTray::IsFlyoutVisible(g_hwndFlyout)) {
-                        LumiTray::RefreshFlyout(g_hwndFlyout);
+                case TigleDim::ID_TRAY_REFRESH:
+                    TigleDim::EnumerateControllableMonitors(&g_monitors);
+                    if (TigleDim::IsFlyoutVisible(g_hwndFlyout)) {
+                        TigleDim::RefreshFlyout(g_hwndFlyout);
                     }
                     break;
-                case LumiTray::ID_TRAY_STARTUP:
-                    LumiTray::ToggleStartup();
+                case TigleDim::ID_TRAY_STARTUP:
+                    TigleDim::ToggleStartup();
                     break;
-                case LumiTray::ID_TRAY_RELOAD_CONFIG:
-                    LumiTray::LoadConfig(&g_config);
+                case TigleDim::ID_TRAY_RELOAD_CONFIG:
+                    TigleDim::LoadConfig(&g_config);
                     RegisterHotkeys(hwnd);
-                    if (LumiTray::IsFlyoutVisible(g_hwndFlyout)) {
-                        LumiTray::RefreshFlyout(g_hwndFlyout);
+                    if (TigleDim::IsFlyoutVisible(g_hwndFlyout)) {
+                        TigleDim::RefreshFlyout(g_hwndFlyout);
                     }
                     break;
-                case LumiTray::ID_TRAY_EXIT:
+                case TigleDim::ID_TRAY_EXIT:
                     DestroyWindow(hwnd);
                     break;
             }
@@ -214,14 +214,14 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
         }
 
         case WM_DESTROY: {
-            LumiTray::RemoveTrayIcon(hwnd);
+            TigleDim::RemoveTrayIcon(hwnd);
             UnregisterHotKey(hwnd, HOTKEY_UP_ID);
             UnregisterHotKey(hwnd, HOTKEY_DOWN_ID);
             if (g_hwndFlyout) {
                 DestroyWindow(g_hwndFlyout);
                 g_hwndFlyout = nullptr;
             }
-            LumiTray::ReleaseMonitors(&g_monitors);
+            TigleDim::ReleaseMonitors(&g_monitors);
             PostQuitMessage(0);
             return 0;
         }
@@ -246,38 +246,38 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
         LocalFree(argv);
     }
 
-    HANDLE hMutex = CreateMutexW(nullptr, TRUE, L"Local\\LumiTray_SingleInstance_Mutex");
+    HANDLE hMutex = CreateMutexW(nullptr, TRUE, L"Local\\TigleDim_SingleInstance_Mutex");
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         if (hMutex) CloseHandle(hMutex);
         return 0;
     }
 
-    LumiTray::LoadConfig(&g_config);
-    LumiTray::EnumerateControllableMonitors(&g_monitors);
+    TigleDim::LoadConfig(&g_config);
+    TigleDim::EnumerateControllableMonitors(&g_monitors);
 
     WNDCLASSEXW wc = { sizeof(wc) };
     wc.lpfnWndProc = MainWndProc;
     wc.hInstance = hInstance;
-    wc.hIcon = LoadIconW(hInstance, MAKEINTRESOURCEW(IDI_LUMITRAY));
+    wc.hIcon = LoadIconW(hInstance, MAKEINTRESOURCEW(IDI_TIGLEDIM));
     wc.hIconSm = wc.hIcon;
     wc.lpszClassName = MAIN_CLASS;
     if (!RegisterClassExW(&wc)) {
-        LumiTray::ReleaseMonitors(&g_monitors);
+        TigleDim::ReleaseMonitors(&g_monitors);
         CloseHandle(hMutex);
         return 1;
     }
 
-    HWND hwnd = CreateWindowExW(0, MAIN_CLASS, L"LumiTray", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, hInstance, nullptr);
+    HWND hwnd = CreateWindowExW(0, MAIN_CLASS, L"TigleDim", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, hInstance, nullptr);
     if (!hwnd) {
-        LumiTray::ReleaseMonitors(&g_monitors);
+        TigleDim::ReleaseMonitors(&g_monitors);
         CloseHandle(hMutex);
         return 1;
     }
 
-    g_hwndFlyout = LumiTray::CreateFlyoutWindow(hInstance, hwnd, &g_monitors, &g_config);
+    g_hwndFlyout = TigleDim::CreateFlyoutWindow(hInstance, hwnd, &g_monitors, &g_config);
     RegisterHotkeys(hwnd);
-    LumiTray::EnsureDefaultStartup();
-    LumiTray::AddTrayIcon(hwnd);
+    TigleDim::EnsureDefaultStartup();
+    TigleDim::AddTrayIcon(hwnd);
 
     SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1), static_cast<SIZE_T>(-1));
 

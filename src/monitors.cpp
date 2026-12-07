@@ -7,7 +7,7 @@
 #pragma comment(lib, "dxva2.lib")
 #pragma comment(lib, "user32.lib")
 
-namespace LumiTray {
+namespace TigleDim {
 
 namespace {
 
@@ -208,4 +208,4 @@ bool SetMonitorContrastPct(MonitorInfo* mon, int pct) {
     return false;
 }
 
-} // namespace LumiTray
+} // namespace TigleDim

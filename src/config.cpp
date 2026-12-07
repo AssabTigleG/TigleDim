@@ -1,7 +1,7 @@
 #include "config.hpp"
 #include "strutil.hpp"
 
-namespace LumiTray {
+namespace TigleDim {
 
 static void TrimWhitespace(wchar_t* str) {
     if (!str) return;
@@ -94,7 +94,7 @@ static bool GetIniPath(wchar_t* outPath, size_t outCount) {
 
     wchar_t* lastSlash = StrFindLast(outPath, L'\\');
     if (!lastSlash) return false;
-    StrCopy(lastSlash + 1, outCount - static_cast<size_t>((lastSlash + 1) - outPath), L"LumiTray.ini");
+    StrCopy(lastSlash + 1, outCount - static_cast<size_t>((lastSlash + 1) - outPath), L"TigleDim.ini");
     return true;
 }
 
@@ -109,31 +109,31 @@ void LoadConfig(AppConfig* cfg) {
     wchar_t buf[64] = {};
     UINT mods = 0, vk = 0;
 
-    GetPrivateProfileStringW(L"LumiTray", L"HotkeyUp", L"Ctrl+Alt+Up", buf, _countof(buf), iniPath);
+    GetPrivateProfileStringW(L"TigleDim", L"HotkeyUp", L"Ctrl+Alt+Up", buf, _countof(buf), iniPath);
     if (ParseHotkeyString(buf, &mods, &vk)) {
         cfg->upModifiers = mods;
         cfg->upVk = vk;
         StrCopy(cfg->upLabel, _countof(cfg->upLabel), buf);
     }
 
-    GetPrivateProfileStringW(L"LumiTray", L"HotkeyDown", L"Ctrl+Alt+Down", buf, _countof(buf), iniPath);
+    GetPrivateProfileStringW(L"TigleDim", L"HotkeyDown", L"Ctrl+Alt+Down", buf, _countof(buf), iniPath);
     if (ParseHotkeyString(buf, &mods, &vk)) {
         cfg->downModifiers = mods;
         cfg->downVk = vk;
         StrCopy(cfg->downLabel, _countof(cfg->downLabel), buf);
     }
 
-    int step = static_cast<int>(GetPrivateProfileIntW(L"LumiTray", L"Step", 10, iniPath));
+    int step = static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"Step", 10, iniPath));
     cfg->stepPercent = ClampInt(step, 1, 50);
-    cfg->syncAll = (GetPrivateProfileIntW(L"LumiTray", L"SyncAll", 0, iniPath) != 0);
-    cfg->showContrast = (GetPrivateProfileIntW(L"LumiTray", L"ShowContrast", 1, iniPath) != 0);
+    cfg->syncAll = (GetPrivateProfileIntW(L"TigleDim", L"SyncAll", 0, iniPath) != 0);
+    cfg->showContrast = (GetPrivateProfileIntW(L"TigleDim", L"ShowContrast", 1, iniPath) != 0);
 }
 
 bool SaveConfigBool(const wchar_t* key, bool value) {
     if (!key) return false;
     wchar_t iniPath[MAX_PATH] = {};
     if (!GetIniPath(iniPath, MAX_PATH)) return false;
-    return WritePrivateProfileStringW(L"LumiTray", key, value ? L"1" : L"0", iniPath) == TRUE;
+    return WritePrivateProfileStringW(L"TigleDim", key, value ? L"1" : L"0", iniPath) == TRUE;
 }
 
-} // namespace LumiTray
+} // namespace TigleDim

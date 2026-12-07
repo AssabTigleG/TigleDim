@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 
 echo =======================================
-echo Building LumiTray (Zero-CRT Release)
+echo Building TigleDim (Zero-CRT Release)
 echo =======================================
 
 where cl.exe >nul 2>nul
@@ -36,12 +36,12 @@ if %ERRORLEVEL% neq 0 (
 cl.exe /nologo /O1 /Oi /GS- /GR- /GL /Gy /W4 /permissive- /utf-8 /std:c++20 /DUNICODE /D_UNICODE ^
     src\main.cpp src\monitors.cpp src\flyout.cpp src\config.cpp src\tray.cpp ^
     crt_stubs.obj bin\resource.res ^
-    /link /SUBSYSTEM:WINDOWS /NODEFAULTLIB /ENTRY:wWinMainCRTStartup /LTCG /OPT:REF /OPT:ICF /OUT:bin\LumiTray.exe ^
+    /link /SUBSYSTEM:WINDOWS /NODEFAULTLIB /ENTRY:wWinMainCRTStartup /LTCG /OPT:REF /OPT:ICF /OUT:bin\TigleDim.exe ^
     kernel32.lib user32.lib gdi32.lib dxva2.lib shell32.lib advapi32.lib
 
 if %ERRORLEVEL% equ 0 (
     echo.
-    echo [SUCCESS] Built bin\LumiTray.exe successfully!
+    echo [SUCCESS] Built bin\TigleDim.exe successfully!
     del *.obj 2>nul
     del bin\resource.res 2>nul
 ) else (
