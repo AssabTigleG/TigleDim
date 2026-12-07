@@ -45,15 +45,16 @@ struct AppConfig {
     bool linkBoth = false;
 
     bool autoSchedule = false;
+    bool useSeasonalSun = true;
     int dayStartHour = 7;
-    int sunsetHour = 18;
-    int nightStartHour = 21;
+    int sunsetHour = 17;
+    int nightStartHour = 19;
     int dayBrightness = 70;
     int dayContrast = 50;
     int dayWarmth = 0;
     int nightBrightness = 25;
     int nightContrast = 30;
-    int nightWarmth = 75;
+    int nightWarmth = 90;
 };
 
 void LoadConfig(AppConfig* cfg);

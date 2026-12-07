@@ -6,7 +6,8 @@
 namespace TigleDim {
 
 // Creates the hidden flyout popup window (shown on demand via ToggleFlyout).
-HWND CreateFlyoutWindow(HINSTANCE hInstance, HWND hwndOwner, MonitorList* monitors, AppConfig* config);
+HWND CreateFlyoutWindow(HINSTANCE hInstance, HWND hwndOwner, MonitorList* monitors, AppConfig* config,
+                        const int* warmthPauseMode = nullptr);
 
 // Toggles the flyout visibility, refreshing layout and positioning above the taskbar.
 void ToggleFlyout(HWND hwndFlyout);

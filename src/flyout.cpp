@@ -1,5 +1,6 @@
 #include "flyout.hpp"
 #include "strutil.hpp"
+#include "tray.hpp"
 
 #pragma comment(lib, "gdi32.lib")
 #pragma comment(lib, "user32.lib")
@@ -29,10 +30,15 @@ struct FlyoutState {
     HWND hwndOwner = nullptr;
     MonitorList* monitors = nullptr;
     AppConfig* config = nullptr;
+    const int* warmthPauseMode = nullptr;
     bool darkMode = true;
     int dpi = 96;
 
+    RECT autoRect = {};
+    RECT linkRect = {};
     RECT syncRect = {};
+    RECT pauseRect = {};
+    RECT resetRect = {};
     SliderHit sliders[MAX_SLIDERS] = {};
     int sliderCount = 0;
 
@@ -66,14 +72,22 @@ void ComputeLayout(HWND hwnd, FlyoutState* st, int* outW, int* outH) {
     st->dpi = static_cast<int>(GetDpiForWindow(hwnd));
     if (st->dpi <= 0) st->dpi = 96;
 
-    const int width = Scale(st, 320);
+    const int width = Scale(st, 336);
     const int pad = Scale(st, 16);
-    const int headerH = Scale(st, 34);
+    const int headerH = Scale(st, 36);
     const int labelH = Scale(st, 22);
     const int rowH = Scale(st, 28);
-    const int monGap = Scale(st, 10);
+    const int monGap = Scale(st, 8);
+    const int pillGap = Scale(st, 6);
+    const int pillTop = Scale(st, 10);
+    const int pillBot = Scale(st, 32);
 
-    st->syncRect = { width - pad - Scale(st, 82), Scale(st, 10), width - pad, Scale(st, 32) };
+    int syncW = Scale(st, 62);
+    int linkW = Scale(st, 42);
+    int autoW = Scale(st, 44);
+    st->syncRect = { width - pad - syncW, pillTop, width - pad, pillBot };
+    st->linkRect = { st->syncRect.left - pillGap - linkW, pillTop, st->syncRect.left - pillGap, pillBot };
+    st->autoRect = { st->linkRect.left - pillGap - autoW, pillTop, st->linkRect.left - pillGap, pillBot };
     st->sliderCount = 0;
 
     int y = headerH + Scale(st, 8);
@@ -109,8 +123,14 @@ void ComputeLayout(HWND hwnd, FlyoutState* st, int* outW, int* outH) {
         }
     }
 
+    int footerTop = y + Scale(st, 2);
+    int footerBot = footerTop + Scale(st, 24);
+    int halfW = (width - 2 * pad - Scale(st, 8)) / 2;
+    st->pauseRect = { pad, footerTop, pad + halfW, footerBot };
+    st->resetRect = { width - pad - halfW, footerTop, width - pad, footerBot };
+
     *outW = width;
-    *outH = y + Scale(st, 8);
+    *outH = footerBot + Scale(st, 12);
 }
 
 void FlushDirtyMonitors(HWND hwnd, FlyoutState* st) {
@@ -200,6 +220,22 @@ void ApplySliderValueFromX(HWND hwnd, FlyoutState* st, int sliderIdx, int x) {
     InvalidateRect(hwnd, nullptr, FALSE);
 }
 
+void DrawPill(HDC hdc, const RECT& rc, const wchar_t* label, bool active,
+              COLORREF accentCol, COLORREF pillBg, COLORREF textCol, int radius) {
+    HBRUSH hPill = CreateSolidBrush(active ? accentCol : pillBg);
+    HPEN hNullPen = static_cast<HPEN>(GetStockObject(NULL_PEN));
+    HGDIOBJ oldPen = SelectObject(hdc, hNullPen);
+    HGDIOBJ oldBrush = SelectObject(hdc, hPill);
+    RoundRect(hdc, rc.left, rc.top, rc.right, rc.bottom, radius, radius);
+    SelectObject(hdc, oldBrush);
+    SelectObject(hdc, oldPen);
+    DeleteObject(hPill);
+
+    SetTextColor(hdc, active ? RGB(255, 255, 255) : textCol);
+    RECT textRc = rc;
+    DrawTextW(hdc, label, -1, &textRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+}
+
 void DrawFlyout(HWND hwnd, HDC hdc, const FlyoutState* st) {
     RECT rcClient = {};
     GetClientRect(hwnd, &rcClient);
@@ -239,25 +275,18 @@ void DrawFlyout(HWND hwnd, HDC hdc, const FlyoutState* st) {
     SetTextColor(hdcBack, textCol);
 
     const int pad = Scale(st, 16);
-    RECT titleRc = { pad, Scale(st, 10), st->syncRect.left - Scale(st, 8), Scale(st, 34) };
+    RECT titleRc = { pad, Scale(st, 10), st->autoRect.left - Scale(st, 8), Scale(st, 34) };
     DrawTextW(hdcBack, L"TigleDim", -1, &titleRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
-    // Sync All pill button
-    bool sync = (st->config && st->config->syncAll);
-    HBRUSH hPill = CreateSolidBrush(sync ? accentCol : pillBg);
-    HPEN hNullPen = static_cast<HPEN>(GetStockObject(NULL_PEN));
-    HGDIOBJ oldPen = SelectObject(hdcBack, hNullPen);
-    HGDIOBJ oldBrush = SelectObject(hdcBack, hPill);
-    RoundRect(hdcBack, st->syncRect.left, st->syncRect.top, st->syncRect.right, st->syncRect.bottom,
-              Scale(st, 6), Scale(st, 6));
-    SelectObject(hdcBack, oldBrush);
-    SelectObject(hdcBack, oldPen);
-    DeleteObject(hPill);
-
+    // Header pills: Auto | Link | Sync All
     SelectObject(hdcBack, hFontText);
-    SetTextColor(hdcBack, sync ? RGB(255, 255, 255) : textCol);
-    RECT syncTextRc = st->syncRect;
-    DrawTextW(hdcBack, L"Sync All", -1, &syncTextRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    int pillR = Scale(st, 6);
+    bool isAuto = (st->config && st->config->autoSchedule);
+    bool isLink = (st->config && st->config->linkBoth);
+    bool isSync = (st->config && st->config->syncAll);
+    DrawPill(hdcBack, st->autoRect, L"Auto", isAuto, accentCol, pillBg, textCol, pillR);
+    DrawPill(hdcBack, st->linkRect, L"Link", isLink, accentCol, pillBg, textCol, pillR);
+    DrawPill(hdcBack, st->syncRect, L"Sync All", isSync, accentCol, pillBg, textCol, pillR);
 
     if (!st->monitors || st->monitors->count == 0) {
         SetTextColor(hdcBack, mutedCol);
@@ -306,8 +335,8 @@ void DrawFlyout(HWND hwnd, HDC hdc, const FlyoutState* st) {
             int thumbX = sh.trackRect.left + fillW;
             HBRUSH hThumb = CreateSolidBrush(accentCol);
             HPEN hThumbBorder = CreatePen(PS_SOLID, 1, bgCol);
-            oldPen = SelectObject(hdcBack, hThumbBorder);
-            oldBrush = SelectObject(hdcBack, hThumb);
+            HGDIOBJ oldPen = SelectObject(hdcBack, hThumbBorder);
+            HGDIOBJ oldBrush = SelectObject(hdcBack, hThumb);
             Ellipse(hdcBack, thumbX - thumbR, cy - thumbR, thumbX + thumbR, cy + thumbR);
             SelectObject(hdcBack, oldBrush);
             SelectObject(hdcBack, oldPen);
@@ -325,6 +354,12 @@ void DrawFlyout(HWND hwnd, HDC hdc, const FlyoutState* st) {
             DrawTextW(hdcBack, pctText, -1, &valRc, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
         }
     }
+
+    // Footer buttons: Pause 1h | Reset 6500K
+    SelectObject(hdcBack, hFontText);
+    bool isPaused1h = (st->warmthPauseMode && *st->warmthPauseMode == 1);
+    DrawPill(hdcBack, st->pauseRect, L"Pause 1h", isPaused1h, accentCol, pillBg, textCol, pillR);
+    DrawPill(hdcBack, st->resetRect, L"Reset 6500K", false, accentCol, pillBg, textCol, pillR);
 
     SelectObject(hdcBack, oldFont);
     DeleteObject(hFontTitle);
@@ -365,9 +400,29 @@ LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
         case WM_LBUTTONDOWN: {
             if (!st) break;
             POINT pt = { static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)) };
+            if (PtInRect(&st->autoRect, pt) && st->hwndOwner) {
+                SendMessageW(st->hwndOwner, WM_COMMAND, ID_TRAY_AUTO_SCHEDULE, 0);
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            if (PtInRect(&st->linkRect, pt) && st->config) {
+                SendMessageW(st->hwndOwner, WM_COMMAND, ID_TRAY_LINK_BOTH, 0);
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
             if (PtInRect(&st->syncRect, pt) && st->config) {
                 st->config->syncAll = !st->config->syncAll;
                 SaveConfigBool(L"SyncAll", st->config->syncAll);
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            if (PtInRect(&st->pauseRect, pt) && st->hwndOwner) {
+                SendMessageW(st->hwndOwner, WM_COMMAND, ID_TRAY_WARMTH_PAUSE_1H, 0);
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            if (PtInRect(&st->resetRect, pt) && st->hwndOwner) {
+                SendMessageW(st->hwndOwner, WM_COMMAND, ID_TRAY_RESET_WARMTH, 0);
                 InvalidateRect(hwnd, nullptr, FALSE);
                 return 0;
             }
@@ -457,7 +512,8 @@ LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
 
 } // namespace
 
-HWND CreateFlyoutWindow(HINSTANCE hInstance, HWND hwndOwner, MonitorList* monitors, AppConfig* config) {
+HWND CreateFlyoutWindow(HINSTANCE hInstance, HWND hwndOwner, MonitorList* monitors, AppConfig* config,
+                        const int* warmthPauseMode) {
     WNDCLASSEXW wc = { sizeof(wc) };
     wc.lpfnWndProc = FlyoutWndProc;
     wc.hInstance = hInstance;
@@ -470,6 +526,7 @@ HWND CreateFlyoutWindow(HINSTANCE hInstance, HWND hwndOwner, MonitorList* monito
     st->hwndOwner = hwndOwner;
     st->monitors = monitors;
     st->config = config;
+    st->warmthPauseMode = warmthPauseMode;
     st->activeSlider = -1;
 
     HWND hwnd = CreateWindowExW(
