@@ -1,6 +1,6 @@
 # AGENTS.md — TigleDim
 
-Ultra-lightweight native Win32/C++20 multi-monitor brightness, contrast, & warmth utility (`bin/TigleDim.exe`, ~38 KB, zero CRT DLL dependencies, 0% idle CPU).
+Ultra-lightweight native Win32/C++20 multi-monitor brightness, contrast, & warmth utility (`bin/TigleDim.exe`, ~42 KB, zero CRT DLL dependencies, 0% idle CPU).
 
 ---
 
