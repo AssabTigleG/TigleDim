@@ -123,8 +123,24 @@ void LoadConfig(AppConfig* cfg) {
         StrCopy(cfg->downLabel, _countof(cfg->downLabel), buf);
     }
 
+    GetPrivateProfileStringW(L"TigleDim", L"ContrastHotkeyUp", L"Ctrl+Alt+Right", buf, _countof(buf), iniPath);
+    if (ParseHotkeyString(buf, &mods, &vk)) {
+        cfg->contrastUpModifiers = mods;
+        cfg->contrastUpVk = vk;
+        StrCopy(cfg->contrastUpLabel, _countof(cfg->contrastUpLabel), buf);
+    }
+
+    GetPrivateProfileStringW(L"TigleDim", L"ContrastHotkeyDown", L"Ctrl+Alt+Left", buf, _countof(buf), iniPath);
+    if (ParseHotkeyString(buf, &mods, &vk)) {
+        cfg->contrastDownModifiers = mods;
+        cfg->contrastDownVk = vk;
+        StrCopy(cfg->contrastDownLabel, _countof(cfg->contrastDownLabel), buf);
+    }
+
     int step = static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"Step", 10, iniPath));
     cfg->stepPercent = ClampInt(step, 1, 50);
+    int cStep = static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"ContrastStep", cfg->stepPercent, iniPath));
+    cfg->contrastStepPercent = ClampInt(cStep, 1, 50);
     cfg->syncAll = (GetPrivateProfileIntW(L"TigleDim", L"SyncAll", 0, iniPath) != 0);
     cfg->showContrast = (GetPrivateProfileIntW(L"TigleDim", L"ShowContrast", 1, iniPath) != 0);
 }

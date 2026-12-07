@@ -12,7 +12,16 @@ struct AppConfig {
     UINT downVk = VK_DOWN;
     wchar_t downLabel[64] = L"Ctrl + Alt + Down";
 
+    UINT contrastUpModifiers = MOD_CONTROL | MOD_ALT;
+    UINT contrastUpVk = VK_RIGHT;
+    wchar_t contrastUpLabel[64] = L"Ctrl + Alt + Right";
+
+    UINT contrastDownModifiers = MOD_CONTROL | MOD_ALT;
+    UINT contrastDownVk = VK_LEFT;
+    wchar_t contrastDownLabel[64] = L"Ctrl + Alt + Left";
+
     int stepPercent = 10;
+    int contrastStepPercent = 10;
     bool syncAll = false;
     bool showContrast = true;
 };

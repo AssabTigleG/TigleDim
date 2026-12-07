@@ -12,6 +12,8 @@ namespace {
 
 constexpr int HOTKEY_UP_ID = 201;
 constexpr int HOTKEY_DOWN_ID = 202;
+constexpr int HOTKEY_CONTRAST_UP_ID = 203;
+constexpr int HOTKEY_CONTRAST_DOWN_ID = 204;
 constexpr wchar_t MAIN_CLASS[] = L"TigleDimMessageWindowClass";
 
 TigleDim::AppConfig g_config;
@@ -109,8 +111,18 @@ int RunCli(int argc, wchar_t** argv) {
                 TigleDim::SetMonitorBrightnessPct(&list.items[i], list.items[i].brightness + delta);
             }
         }
+    } else if (TigleDim::StrEqI(cmd, L"/contrast-delta") || TigleDim::StrEqI(cmd, L"-contrast-delta")) {
+        bool ok = false;
+        int delta = (argc >= 3) ? TigleDim::ParseInt(argv[2], &ok) : 0;
+        if (!ok) {
+            exitCode = 1;
+        } else {
+            for (int i = 0; i < list.count; ++i) {
+                TigleDim::SetMonitorContrastPct(&list.items[i], list.items[i].contrast + delta);
+            }
+        }
     } else {
-        WriteStdout(L"Usage: TigleDim.exe [/get | /set [index] <0-100> | /contrast [index] <0-100> | /delta <+/-N>]\r\n");
+        WriteStdout(L"Usage: TigleDim.exe [/get | /set [index] <0-100> | /contrast [index] <0-100> | /delta <+/-N> | /contrast-delta <+/-N>]\r\n");
         exitCode = 1;
     }
 
@@ -121,14 +133,29 @@ int RunCli(int argc, wchar_t** argv) {
 void RegisterHotkeys(HWND hwnd) {
     UnregisterHotKey(hwnd, HOTKEY_UP_ID);
     UnregisterHotKey(hwnd, HOTKEY_DOWN_ID);
+    UnregisterHotKey(hwnd, HOTKEY_CONTRAST_UP_ID);
+    UnregisterHotKey(hwnd, HOTKEY_CONTRAST_DOWN_ID);
     RegisterHotKey(hwnd, HOTKEY_UP_ID, g_config.upModifiers, g_config.upVk);
     RegisterHotKey(hwnd, HOTKEY_DOWN_ID, g_config.downModifiers, g_config.downVk);
+    RegisterHotKey(hwnd, HOTKEY_CONTRAST_UP_ID, g_config.contrastUpModifiers, g_config.contrastUpVk);
+    RegisterHotKey(hwnd, HOTKEY_CONTRAST_DOWN_ID, g_config.contrastDownModifiers, g_config.contrastDownVk);
 }
 
 void StepBrightnessAll(int delta) {
     for (int i = 0; i < g_monitors.count; ++i) {
         if (g_monitors.items[i].supportsBrightness) {
             TigleDim::SetMonitorBrightnessPct(&g_monitors.items[i], g_monitors.items[i].brightness + delta);
+        }
+    }
+    if (TigleDim::IsFlyoutVisible(g_hwndFlyout)) {
+        TigleDim::RefreshFlyout(g_hwndFlyout);
+    }
+}
+
+void StepContrastAll(int delta) {
+    for (int i = 0; i < g_monitors.count; ++i) {
+        if (g_monitors.items[i].supportsContrast) {
+            TigleDim::SetMonitorContrastPct(&g_monitors.items[i], g_monitors.items[i].contrast + delta);
         }
     }
     if (TigleDim::IsFlyoutVisible(g_hwndFlyout)) {
@@ -143,6 +170,10 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
                 StepBrightnessAll(g_config.stepPercent);
             } else if (wParam == HOTKEY_DOWN_ID) {
                 StepBrightnessAll(-g_config.stepPercent);
+            } else if (wParam == HOTKEY_CONTRAST_UP_ID) {
+                StepContrastAll(g_config.contrastStepPercent);
+            } else if (wParam == HOTKEY_CONTRAST_DOWN_ID) {
+                StepContrastAll(-g_config.contrastStepPercent);
             }
             return 0;
         }
@@ -217,6 +248,8 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
             TigleDim::RemoveTrayIcon(hwnd);
             UnregisterHotKey(hwnd, HOTKEY_UP_ID);
             UnregisterHotKey(hwnd, HOTKEY_DOWN_ID);
+            UnregisterHotKey(hwnd, HOTKEY_CONTRAST_UP_ID);
+            UnregisterHotKey(hwnd, HOTKEY_CONTRAST_DOWN_ID);
             if (g_hwndFlyout) {
                 DestroyWindow(g_hwndFlyout);
                 g_hwndFlyout = nullptr;
