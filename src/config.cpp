@@ -137,12 +137,27 @@ void LoadConfig(AppConfig* cfg) {
         StrCopy(cfg->contrastDownLabel, _countof(cfg->contrastDownLabel), buf);
     }
 
+    GetPrivateProfileStringW(L"TigleDim", L"BothHotkeyUp", L"Ctrl+Shift+Alt+Up", buf, _countof(buf), iniPath);
+    if (ParseHotkeyString(buf, &mods, &vk)) {
+        cfg->bothUpModifiers = mods;
+        cfg->bothUpVk = vk;
+        StrCopy(cfg->bothUpLabel, _countof(cfg->bothUpLabel), buf);
+    }
+
+    GetPrivateProfileStringW(L"TigleDim", L"BothHotkeyDown", L"Ctrl+Shift+Alt+Down", buf, _countof(buf), iniPath);
+    if (ParseHotkeyString(buf, &mods, &vk)) {
+        cfg->bothDownModifiers = mods;
+        cfg->bothDownVk = vk;
+        StrCopy(cfg->bothDownLabel, _countof(cfg->bothDownLabel), buf);
+    }
+
     int step = static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"Step", 10, iniPath));
     cfg->stepPercent = ClampInt(step, 1, 50);
     int cStep = static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"ContrastStep", cfg->stepPercent, iniPath));
     cfg->contrastStepPercent = ClampInt(cStep, 1, 50);
     cfg->syncAll = (GetPrivateProfileIntW(L"TigleDim", L"SyncAll", 0, iniPath) != 0);
     cfg->showContrast = (GetPrivateProfileIntW(L"TigleDim", L"ShowContrast", 1, iniPath) != 0);
+    cfg->linkBoth = (GetPrivateProfileIntW(L"TigleDim", L"LinkBoth", 0, iniPath) != 0);
 }
 
 bool SaveConfigBool(const wchar_t* key, bool value) {

@@ -108,7 +108,7 @@ void RemoveTrayIcon(HWND hwnd) {
     Shell_NotifyIconW(NIM_DELETE, &nid);
 }
 
-void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast) {
+void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast, bool linkBoth) {
     POINT pt;
     GetCursorPos(&pt);
     SetForegroundWindow(hwnd);
@@ -119,6 +119,7 @@ void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast) {
     AppendMenuW(hMenu, MF_STRING, ID_TRAY_SHOW_FLYOUT, L"Open Brightness Sliders");
     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(hMenu, MF_STRING | (syncAll ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_SYNC_ALL, L"Sync All Monitors");
+    AppendMenuW(hMenu, MF_STRING | (linkBoth ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_LINK_BOTH, L"Link Brightness && Contrast");
     AppendMenuW(hMenu, MF_STRING | (showContrast ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_SHOW_CONTRAST, L"Show Contrast");
     AppendMenuW(hMenu, MF_STRING, ID_TRAY_REFRESH, L"Refresh Monitors");
     AppendMenuW(hMenu, MF_STRING | (IsStartupEnabled() ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_STARTUP, L"Start with Windows");

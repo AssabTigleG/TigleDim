@@ -20,10 +20,19 @@ struct AppConfig {
     UINT contrastDownVk = VK_LEFT;
     wchar_t contrastDownLabel[64] = L"Ctrl + Alt + Left";
 
+    UINT bothUpModifiers = MOD_CONTROL | MOD_SHIFT | MOD_ALT;
+    UINT bothUpVk = VK_UP;
+    wchar_t bothUpLabel[64] = L"Ctrl + Shift + Alt + Up";
+
+    UINT bothDownModifiers = MOD_CONTROL | MOD_SHIFT | MOD_ALT;
+    UINT bothDownVk = VK_DOWN;
+    wchar_t bothDownLabel[64] = L"Ctrl + Shift + Alt + Down";
+
     int stepPercent = 10;
     int contrastStepPercent = 10;
     bool syncAll = false;
     bool showContrast = true;
+    bool linkBoth = false;
 };
 
 void LoadConfig(AppConfig* cfg);

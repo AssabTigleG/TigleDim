@@ -126,11 +126,17 @@ void ApplySliderValueFromX(HWND hwnd, FlyoutState* st, int sliderIdx, int x) {
     int pct = ((x - sh.trackRect.left) * 100 + trackW / 2) / trackW;
     pct = ClampInt(pct, 0, 100);
 
+    bool linkBoth = (st->config && st->config->linkBoth);
+
     if (!sh.isContrast && st->config && st->config->syncAll) {
         for (int i = 0; i < st->monitors->count; ++i) {
             if (st->monitors->items[i].supportsBrightness && st->monitors->items[i].brightness != pct) {
                 st->monitors->items[i].brightness = pct;
                 st->dirtyBrightness[i] = true;
+            }
+            if (linkBoth && st->monitors->items[i].supportsContrast && st->monitors->items[i].contrast != pct) {
+                st->monitors->items[i].contrast = pct;
+                st->dirtyContrast[i] = true;
             }
         }
     } else if (!sh.isContrast) {
@@ -138,6 +144,10 @@ void ApplySliderValueFromX(HWND hwnd, FlyoutState* st, int sliderIdx, int x) {
         if (m.brightness != pct) {
             m.brightness = pct;
             st->dirtyBrightness[sh.monitorIndex] = true;
+        }
+        if (linkBoth && m.supportsContrast && m.contrast != pct) {
+            m.contrast = pct;
+            st->dirtyContrast[sh.monitorIndex] = true;
         }
     } else {
         MonitorInfo& m = st->monitors->items[sh.monitorIndex];
