@@ -47,9 +47,9 @@ void DetectWarmth(MonitorInfo* info) {
     WORD ramp[3][256] = {};
     if (GetDeviceGammaRamp(hdc, ramp)) {
         info->supportsWarmth = true;
-        // Blue channel at index 255: 65535 = 0% warmth, ~28835 (0.44 * 65535) = 100% warmth
+        // Blue channel at index 255: 10000 (0% / 6500K) -> 5100 (100% / 3400K), safely above Windows 0.50 floor
         int bRatio = static_cast<int>((static_cast<unsigned long long>(ramp[2][255]) * 10000 + 32767) / 65535);
-        int pct = (10000 - bRatio + 28) / 56;
+        int pct = (10000 - bRatio + 24) / 49;
         info->warmth = ClampInt(pct, 0, 100);
     }
     DeleteDC(hdc);
@@ -250,8 +250,9 @@ bool SetMonitorWarmthPct(MonitorInfo* mon, int pct) {
     HDC hdc = CreateDCW(L"DISPLAY", mon->deviceName, nullptr, nullptr);
     if (!hdc) return false;
 
-    const unsigned long long gScale = static_cast<unsigned long long>(10000 - 28 * pct);
-    const unsigned long long bScale = static_cast<unsigned long long>(10000 - 56 * pct);
+    // Keep bScale >= 5100 (0.51) so Windows WDDM SetDeviceGammaRamp accepts all 0..100% values without registry unlock
+    const unsigned long long gScale = static_cast<unsigned long long>(10000 - 26 * pct);
+    const unsigned long long bScale = static_cast<unsigned long long>(10000 - 49 * pct);
 
     WORD ramp[3][256] = {};
     for (int i = 0; i < 256; ++i) {

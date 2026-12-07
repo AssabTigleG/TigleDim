@@ -21,10 +21,17 @@ constexpr int HOTKEY_WARMTH_DOWN_ID = 208;
 constexpr UINT_PTR SCHEDULE_TIMER_ID = 1;
 constexpr wchar_t MAIN_CLASS[] = L"TigleDimMessageWindowClass";
 
+enum class WarmthPauseMode {
+    None,
+    OneHour,
+    UntilSunrise
+};
+
 TigleDim::AppConfig g_config;
 TigleDim::MonitorList g_monitors;
 HWND g_hwndFlyout = nullptr;
-int g_lastAppliedPhase = -1; // -1 = unset, 0 = day, 1 = night
+int g_lastAppliedHour = -1;
+WarmthPauseMode g_warmthPause = WarmthPauseMode::None;
 
 void WriteStdout(const wchar_t* text) {
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -67,7 +74,7 @@ int RunCli(int argc, wchar_t** argv) {
                 }
                 if (m.supportsWarmth) {
                     wchar_t part[48] = {};
-                    wsprintfW(part, L" | Warmth: %d%%", m.warmth);
+                    wsprintfW(part, L" | Warmth: %d%% (%dK)", m.warmth, TigleDim::WarmthPctToKelvin(m.warmth));
                     TigleDim::StrCopy(line + TigleDim::StrLen(line), _countof(line) - TigleDim::StrLen(line), part);
                 }
                 TigleDim::StrCopy(line + TigleDim::StrLen(line), _countof(line) - TigleDim::StrLen(line), L"\r\n");
@@ -245,32 +252,62 @@ void StepWarmthAll(int delta) {
     }
 }
 
-bool IsNightHour(int hour) {
-    if (g_config.dayStartHour < g_config.nightStartHour) {
-        return (hour < g_config.dayStartHour || hour >= g_config.nightStartHour);
+// Returns 0 (Day) .. 1000 (Full Night) with gradual hourly sunset ramp between sunsetHour and nightStartHour.
+int ComputeNightPermille(int hour) {
+    int day = g_config.dayStartHour;
+    int sunset = g_config.sunsetHour;
+    int night = g_config.nightStartHour;
+
+    if (day < sunset && sunset <= night) {
+        if (hour >= day && hour < sunset) return 0;
+        if (hour >= night || hour < day) return 1000;
+        int span = night - sunset;
+        if (span <= 0) return 1000;
+        int step = (hour - sunset) + 1;
+        return TigleDim::ClampInt((step * 1000) / (span + 1), 0, 1000);
     }
-    if (g_config.dayStartHour > g_config.nightStartHour) {
-        return (hour >= g_config.nightStartHour && hour < g_config.dayStartHour);
+
+    if (day < night) {
+        return (hour < day || hour >= night) ? 1000 : 0;
     }
-    return false;
+    if (day > night) {
+        return (hour >= night && hour < day) ? 1000 : 0;
+    }
+    return 0;
+}
+
+int LerpInt(int a, int b, int permille) {
+    return a + ((b - a) * permille + (b >= a ? 500 : -500)) / 1000;
 }
 
 void ApplyAutoSchedule(HWND hwnd, bool forceApply) {
+    SYSTEMTIME st = {};
+    GetLocalTime(&st);
+    int permille = ComputeNightPermille(st.wHour);
+
+    if (!forceApply && g_warmthPause == WarmthPauseMode::OneHour) {
+        g_warmthPause = WarmthPauseMode::None;
+        forceApply = true;
+    } else if (g_warmthPause == WarmthPauseMode::UntilSunrise && permille == 0) {
+        g_warmthPause = WarmthPauseMode::None;
+        forceApply = true;
+    }
+
     if (!g_config.autoSchedule) {
-        KillTimer(hwnd, SCHEDULE_TIMER_ID);
-        g_lastAppliedPhase = -1;
+        if (g_warmthPause == WarmthPauseMode::None) {
+            KillTimer(hwnd, SCHEDULE_TIMER_ID);
+        }
+        g_lastAppliedHour = -1;
         return;
     }
 
-    SYSTEMTIME st = {};
-    GetLocalTime(&st);
-    int phase = IsNightHour(st.wHour) ? 1 : 0;
-
-    if (forceApply || phase != g_lastAppliedPhase) {
-        g_lastAppliedPhase = phase;
-        int targetB = (phase == 1) ? g_config.nightBrightness : g_config.dayBrightness;
-        int targetC = (phase == 1) ? g_config.nightContrast : g_config.dayContrast;
-        int targetW = (phase == 1) ? g_config.nightWarmth : g_config.dayWarmth;
+    if (forceApply || st.wHour != g_lastAppliedHour) {
+        g_lastAppliedHour = st.wHour;
+        int targetB = LerpInt(g_config.dayBrightness, g_config.nightBrightness, permille);
+        int targetC = LerpInt(g_config.dayContrast, g_config.nightContrast, permille);
+        int targetW = (g_warmthPause != WarmthPauseMode::None)
+            ? 0
+            : LerpInt(g_config.dayWarmth, g_config.nightWarmth, permille);
 
         for (int i = 0; i < g_monitors.count; ++i) {
             if (g_monitors.items[i].supportsBrightness) {
@@ -333,6 +370,8 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
             } else if (lParam == WM_RBUTTONUP || lParam == WM_CONTEXTMENU) {
                 TigleDim::ShowTrayMenu(hwnd, g_config.syncAll, g_config.showContrast, g_config.showWarmth,
                                        g_config.linkBoth, g_config.autoSchedule,
+                                       g_warmthPause == WarmthPauseMode::OneHour,
+                                       g_warmthPause == WarmthPauseMode::UntilSunrise,
                                        g_config.stepPercent, g_config.contrastStepPercent);
             }
             return 0;
@@ -370,6 +409,31 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
                     g_config.autoSchedule = !g_config.autoSchedule;
                     TigleDim::SaveConfigBool(L"AutoSchedule", g_config.autoSchedule);
                     ApplyAutoSchedule(hwnd, true);
+                    break;
+                case TigleDim::ID_TRAY_WARMTH_PAUSE_1H:
+                    g_warmthPause = (g_warmthPause == WarmthPauseMode::OneHour)
+                        ? WarmthPauseMode::None : WarmthPauseMode::OneHour;
+                    if (g_warmthPause != WarmthPauseMode::None) {
+                        TigleDim::ResetAllWarmth(&g_monitors);
+                        SetTimer(hwnd, SCHEDULE_TIMER_ID, 3600000, nullptr);
+                    } else {
+                        ApplyAutoSchedule(hwnd, true);
+                    }
+                    if (TigleDim::IsFlyoutVisible(g_hwndFlyout)) {
+                        TigleDim::RefreshFlyout(g_hwndFlyout);
+                    }
+                    break;
+                case TigleDim::ID_TRAY_WARMTH_PAUSE_SUNRISE:
+                    g_warmthPause = (g_warmthPause == WarmthPauseMode::UntilSunrise)
+                        ? WarmthPauseMode::None : WarmthPauseMode::UntilSunrise;
+                    if (g_warmthPause != WarmthPauseMode::None) {
+                        TigleDim::ResetAllWarmth(&g_monitors);
+                    } else {
+                        ApplyAutoSchedule(hwnd, true);
+                    }
+                    if (TigleDim::IsFlyoutVisible(g_hwndFlyout)) {
+                        TigleDim::RefreshFlyout(g_hwndFlyout);
+                    }
                     break;
                 case TigleDim::ID_TRAY_SYNC_ALL:
                     g_config.syncAll = !g_config.syncAll;
