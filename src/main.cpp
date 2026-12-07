@@ -252,11 +252,27 @@ void StepWarmthAll(int delta) {
     }
 }
 
+void GetEffectiveSunHours(int month, int* outDay, int* outSunset, int* outNight) {
+    if (!g_config.useSeasonalSun || month < 1 || month > 12) {
+        *outDay = g_config.dayStartHour;
+        *outSunset = g_config.sunsetHour;
+        *outNight = g_config.nightStartHour;
+        return;
+    }
+
+    // Monthly sunrise / sunset / night hours (~34N)
+    static const int kDay[12]    = { 7, 7, 6, 6, 5, 5, 5, 6, 6, 6, 7, 7 };
+    static const int kSunset[12] = { 17, 18, 18, 18, 19, 19, 19, 19, 18, 17, 17, 17 };
+    static const int kNight[12]  = { 19, 20, 20, 20, 21, 21, 21, 21, 20, 19, 19, 19 };
+    *outDay = kDay[month - 1];
+    *outSunset = kSunset[month - 1];
+    *outNight = kNight[month - 1];
+}
+
 // Returns 0 (Day) .. 1000 (Full Night) with gradual hourly sunset ramp between sunsetHour and nightStartHour.
-int ComputeNightPermille(int hour) {
-    int day = g_config.dayStartHour;
-    int sunset = g_config.sunsetHour;
-    int night = g_config.nightStartHour;
+int ComputeNightPermille(int month, int hour) {
+    int day = 7, sunset = 17, night = 19;
+    GetEffectiveSunHours(month, &day, &sunset, &night);
 
     if (day < sunset && sunset <= night) {
         if (hour >= day && hour < sunset) return 0;
@@ -283,7 +299,7 @@ int LerpInt(int a, int b, int permille) {
 void ApplyAutoSchedule(HWND hwnd, bool forceApply) {
     SYSTEMTIME st = {};
     GetLocalTime(&st);
-    int permille = ComputeNightPermille(st.wHour);
+    int permille = ComputeNightPermille(st.wMonth, st.wHour);
 
     if (!forceApply && g_warmthPause == WarmthPauseMode::OneHour) {
         g_warmthPause = WarmthPauseMode::None;
@@ -577,7 +593,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
         return 1;
     }
 
-    g_hwndFlyout = TigleDim::CreateFlyoutWindow(hInstance, hwnd, &g_monitors, &g_config);
+    g_hwndFlyout = TigleDim::CreateFlyoutWindow(hInstance, hwnd, &g_monitors, &g_config,
+                                                reinterpret_cast<const int*>(&g_warmthPause));
     RegisterHotkeys(hwnd);
     ApplyAutoSchedule(hwnd, true);
     TigleDim::EnsureDefaultStartup();
