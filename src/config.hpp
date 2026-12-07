@@ -37,5 +37,6 @@ struct AppConfig {
 
 void LoadConfig(AppConfig* cfg);
 bool SaveConfigBool(const wchar_t* key, bool value);
+bool SaveConfigInt(const wchar_t* key, int value);
 
 } // namespace TigleDim

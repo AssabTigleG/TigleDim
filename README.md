@@ -6,13 +6,18 @@ Ultra-lightweight, zero-CRT native Win32/C++20 multi-monitor brightness and cont
 
 - **External & Internal Displays**: Controls external monitors over **DDC/CI** (`dxva2.dll`) and laptop internal panels (`\\.\LCD` via `DeviceIoControl`), refreshing automatically on display hot-plug and wake.
 - **Theme-Aware Tray Flyout**: Left-click the tray icon for a Windows 11/10 dark/light popup docked above the taskbar with custom GDI sliders, mouse-wheel stepping, **Sync All** toggle, and 35 ms DDC/CI write coalescing.
-- **Global Hotkeys**: `Ctrl + Alt + Up` / `Ctrl + Alt + Down` (±10% brightness across displays, configurable in `TigleDim.ini`).
+- **Global Hotkeys**:
+  - `Ctrl + Alt + Up` / `Down`: Step brightness (±10% by default, or both if *Link Brightness & Contrast* is enabled)
+  - `Ctrl + Alt + Right` / `Left`: Step contrast
+  - `Ctrl + Shift + Alt + Up` / `Down`: Step both brightness and contrast simultaneously
+- **Tray Controls**: Right-click for *Sync All Monitors*, *Link Brightness & Contrast*, *Show Contrast*, *Brightness Step* / *Contrast Step* (`5% / 10% / 15% / 20%`), *Start with Windows*, and *Reload Config*.
 - **CLI Support**:
   - `TigleDim.exe /get` — list controllable displays, brightness, and contrast
   - `TigleDim.exe /set [index] <0-100>` — set brightness
   - `TigleDim.exe /contrast [index] <0-100>` — set contrast
   - `TigleDim.exe /delta <+/-N>` — step brightness across all displays
-- **Minimal Footprint**: ~28 KB standalone executable, zero CRT DLL dependencies (`/NODEFAULTLIB`), ~1.4 MB private memory, and 0% idle CPU.
+  - `TigleDim.exe /contrast-delta <+/-N>` — step contrast across all displays
+- **Minimal Footprint**: ~29 KB standalone executable, zero CRT DLL dependencies (`/NODEFAULTLIB`), ~1.4 MB private memory, and 0% idle CPU.
 
 ## Configuration (`TigleDim.ini`)
 
@@ -22,8 +27,14 @@ Optional INI file placed next to `TigleDim.exe`:
 [TigleDim]
 HotkeyUp=Ctrl+Alt+Up
 HotkeyDown=Ctrl+Alt+Down
+ContrastHotkeyUp=Ctrl+Alt+Right
+ContrastHotkeyDown=Ctrl+Alt+Left
+BothHotkeyUp=Ctrl+Shift+Alt+Up
+BothHotkeyDown=Ctrl+Shift+Alt+Down
 Step=10
+ContrastStep=10
 SyncAll=0
+LinkBoth=0
 ShowContrast=1
 ```
 

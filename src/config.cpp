@@ -167,4 +167,13 @@ bool SaveConfigBool(const wchar_t* key, bool value) {
     return WritePrivateProfileStringW(L"TigleDim", key, value ? L"1" : L"0", iniPath) == TRUE;
 }
 
+bool SaveConfigInt(const wchar_t* key, int value) {
+    if (!key) return false;
+    wchar_t iniPath[MAX_PATH] = {};
+    if (!GetIniPath(iniPath, MAX_PATH)) return false;
+    wchar_t buf[16] = {};
+    wsprintfW(buf, L"%d", value);
+    return WritePrivateProfileStringW(L"TigleDim", key, buf, iniPath) == TRUE;
+}
+
 } // namespace TigleDim

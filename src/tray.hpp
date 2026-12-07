@@ -13,9 +13,19 @@ constexpr UINT ID_TRAY_RELOAD_CONFIG = 1006;
 constexpr UINT ID_TRAY_EXIT = 1007;
 constexpr UINT ID_TRAY_LINK_BOTH = 1008;
 
+constexpr UINT ID_TRAY_BSTEP_5  = 1101;
+constexpr UINT ID_TRAY_BSTEP_10 = 1102;
+constexpr UINT ID_TRAY_BSTEP_15 = 1103;
+constexpr UINT ID_TRAY_BSTEP_20 = 1104;
+
+constexpr UINT ID_TRAY_CSTEP_5  = 1111;
+constexpr UINT ID_TRAY_CSTEP_10 = 1112;
+constexpr UINT ID_TRAY_CSTEP_15 = 1113;
+constexpr UINT ID_TRAY_CSTEP_20 = 1114;
+
 bool AddTrayIcon(HWND hwnd);
 void RemoveTrayIcon(HWND hwnd);
-void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast, bool linkBoth);
+void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast, bool linkBoth, int brightStep, int contrastStep);
 bool IsStartupEnabled();
 bool ToggleStartup();
 void EnsureDefaultStartup();

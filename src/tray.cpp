@@ -108,7 +108,20 @@ void RemoveTrayIcon(HWND hwnd) {
     Shell_NotifyIconW(NIM_DELETE, &nid);
 }
 
-void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast, bool linkBoth) {
+static HMENU BuildStepSubmenu(UINT baseId, int currentStep) {
+    HMENU hSub = CreatePopupMenu();
+    if (!hSub) return nullptr;
+    static const int kSteps[] = { 5, 10, 15, 20 };
+    for (int i = 0; i < 4; ++i) {
+        wchar_t label[16] = {};
+        wsprintfW(label, L"%d%%", kSteps[i]);
+        UINT flags = MF_STRING | (currentStep == kSteps[i] ? MF_CHECKED : MF_UNCHECKED);
+        AppendMenuW(hSub, flags, baseId + static_cast<UINT>(i), label);
+    }
+    return hSub;
+}
+
+void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast, bool linkBoth, int brightStep, int contrastStep) {
     POINT pt;
     GetCursorPos(&pt);
     SetForegroundWindow(hwnd);
@@ -121,6 +134,16 @@ void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast, bool linkBoth) {
     AppendMenuW(hMenu, MF_STRING | (syncAll ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_SYNC_ALL, L"Sync All Monitors");
     AppendMenuW(hMenu, MF_STRING | (linkBoth ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_LINK_BOTH, L"Link Brightness && Contrast");
     AppendMenuW(hMenu, MF_STRING | (showContrast ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_SHOW_CONTRAST, L"Show Contrast");
+
+    HMENU hBrightStep = BuildStepSubmenu(ID_TRAY_BSTEP_5, brightStep);
+    if (hBrightStep) {
+        AppendMenuW(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hBrightStep), L"Brightness Step");
+    }
+    HMENU hContrastStep = BuildStepSubmenu(ID_TRAY_CSTEP_5, contrastStep);
+    if (hContrastStep) {
+        AppendMenuW(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hContrastStep), L"Contrast Step");
+    }
+
     AppendMenuW(hMenu, MF_STRING, ID_TRAY_REFRESH, L"Refresh Monitors");
     AppendMenuW(hMenu, MF_STRING | (IsStartupEnabled() ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_STARTUP, L"Start with Windows");
     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);

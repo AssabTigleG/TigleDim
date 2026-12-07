@@ -214,7 +214,8 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
             if (lParam == WM_LBUTTONUP) {
                 TigleDim::ToggleFlyout(g_hwndFlyout);
             } else if (lParam == WM_RBUTTONUP || lParam == WM_CONTEXTMENU) {
-                TigleDim::ShowTrayMenu(hwnd, g_config.syncAll, g_config.showContrast, g_config.linkBoth);
+                TigleDim::ShowTrayMenu(hwnd, g_config.syncAll, g_config.showContrast,
+                                       g_config.linkBoth, g_config.stepPercent, g_config.contrastStepPercent);
             }
             return 0;
         }
@@ -250,6 +251,24 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
                     g_config.linkBoth = !g_config.linkBoth;
                     TigleDim::SaveConfigBool(L"LinkBoth", g_config.linkBoth);
                     break;
+                case TigleDim::ID_TRAY_BSTEP_5:
+                case TigleDim::ID_TRAY_BSTEP_10:
+                case TigleDim::ID_TRAY_BSTEP_15:
+                case TigleDim::ID_TRAY_BSTEP_20: {
+                    static const int kSteps[] = { 5, 10, 15, 20 };
+                    g_config.stepPercent = kSteps[LOWORD(wParam) - TigleDim::ID_TRAY_BSTEP_5];
+                    TigleDim::SaveConfigInt(L"Step", g_config.stepPercent);
+                    break;
+                }
+                case TigleDim::ID_TRAY_CSTEP_5:
+                case TigleDim::ID_TRAY_CSTEP_10:
+                case TigleDim::ID_TRAY_CSTEP_15:
+                case TigleDim::ID_TRAY_CSTEP_20: {
+                    static const int kSteps[] = { 5, 10, 15, 20 };
+                    g_config.contrastStepPercent = kSteps[LOWORD(wParam) - TigleDim::ID_TRAY_CSTEP_5];
+                    TigleDim::SaveConfigInt(L"ContrastStep", g_config.contrastStepPercent);
+                    break;
+                }
                 case TigleDim::ID_TRAY_SHOW_CONTRAST:
                     g_config.showContrast = !g_config.showContrast;
                     TigleDim::SaveConfigBool(L"ShowContrast", g_config.showContrast);
