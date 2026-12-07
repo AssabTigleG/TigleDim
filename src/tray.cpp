@@ -121,7 +121,7 @@ static HMENU BuildStepSubmenu(UINT baseId, int currentStep) {
     return hSub;
 }
 
-void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast, bool showWarmth, bool linkBoth, int brightStep, int contrastStep) {
+void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast, bool showWarmth, bool linkBoth, bool autoSchedule, int brightStep, int contrastStep) {
     POINT pt;
     GetCursorPos(&pt);
     SetForegroundWindow(hwnd);
@@ -131,6 +131,7 @@ void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast, bool showWarmth, b
 
     AppendMenuW(hMenu, MF_STRING, ID_TRAY_SHOW_FLYOUT, L"Open Brightness Sliders");
     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(hMenu, MF_STRING | (autoSchedule ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_AUTO_SCHEDULE, L"Auto Schedule (Hourly)");
     AppendMenuW(hMenu, MF_STRING | (syncAll ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_SYNC_ALL, L"Sync All Monitors");
     AppendMenuW(hMenu, MF_STRING | (linkBoth ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_LINK_BOTH, L"Link Brightness && Contrast");
     AppendMenuW(hMenu, MF_STRING | (showContrast ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_SHOW_CONTRAST, L"Show Contrast");

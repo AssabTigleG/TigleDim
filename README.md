@@ -11,7 +11,8 @@ Ultra-lightweight, zero-CRT native Win32/C++20 multi-monitor brightness and cont
   - `Ctrl + Alt + Right` / `Left`: Step contrast
   - `Ctrl + Alt + PageUp` / `PageDown`: Step warmth
   - `Ctrl + Shift + Alt + Up` / `Down`: Step both brightness and contrast simultaneously
-- **Tray Controls**: Right-click for *Sync All Monitors*, *Link Brightness & Contrast*, *Show Contrast*, *Show Warmth*, *Reset Warmth (6500K)*, *Brightness Step* / *Contrast Step* (`5% / 10% / 15% / 20%`), *Start with Windows*, and *Reload Config*.
+- **Tray Controls**: Right-click for *Auto Schedule (Hourly)*, *Sync All Monitors*, *Link Brightness & Contrast*, *Show Contrast*, *Show Warmth*, *Reset Warmth (6500K)*, *Brightness Step* / *Contrast Step* (`5% / 10% / 15% / 20%`), *Start with Windows*, and *Reload Config*.
+- **Hourly Auto Schedule**: Checks once per hour at `:00` (and on wake) to switch between Day and Night brightness/contrast/warmth presets without polling.
 - **CLI Support**:
   - `TigleDim.exe /get` — list controllable displays, brightness, contrast, and warmth
   - `TigleDim.exe /set [index] <0-100>` — set brightness
@@ -39,6 +40,16 @@ ContrastStep=10
 SyncAll=0
 LinkBoth=0
 ShowContrast=1
+ShowWarmth=1
+AutoSchedule=0
+DayStartHour=7
+NightStartHour=19
+DayBrightness=70
+DayContrast=50
+DayWarmth=0
+NightBrightness=25
+NightContrast=30
+NightWarmth=60
 ```
 
 ## Build
