@@ -123,10 +123,41 @@ void LoadConfig(AppConfig* cfg) {
         StrCopy(cfg->downLabel, _countof(cfg->downLabel), buf);
     }
 
+    GetPrivateProfileStringW(L"TigleDim", L"ContrastHotkeyUp", L"Ctrl+Alt+Right", buf, _countof(buf), iniPath);
+    if (ParseHotkeyString(buf, &mods, &vk)) {
+        cfg->contrastUpModifiers = mods;
+        cfg->contrastUpVk = vk;
+        StrCopy(cfg->contrastUpLabel, _countof(cfg->contrastUpLabel), buf);
+    }
+
+    GetPrivateProfileStringW(L"TigleDim", L"ContrastHotkeyDown", L"Ctrl+Alt+Left", buf, _countof(buf), iniPath);
+    if (ParseHotkeyString(buf, &mods, &vk)) {
+        cfg->contrastDownModifiers = mods;
+        cfg->contrastDownVk = vk;
+        StrCopy(cfg->contrastDownLabel, _countof(cfg->contrastDownLabel), buf);
+    }
+
+    GetPrivateProfileStringW(L"TigleDim", L"BothHotkeyUp", L"Ctrl+Shift+Alt+Up", buf, _countof(buf), iniPath);
+    if (ParseHotkeyString(buf, &mods, &vk)) {
+        cfg->bothUpModifiers = mods;
+        cfg->bothUpVk = vk;
+        StrCopy(cfg->bothUpLabel, _countof(cfg->bothUpLabel), buf);
+    }
+
+    GetPrivateProfileStringW(L"TigleDim", L"BothHotkeyDown", L"Ctrl+Shift+Alt+Down", buf, _countof(buf), iniPath);
+    if (ParseHotkeyString(buf, &mods, &vk)) {
+        cfg->bothDownModifiers = mods;
+        cfg->bothDownVk = vk;
+        StrCopy(cfg->bothDownLabel, _countof(cfg->bothDownLabel), buf);
+    }
+
     int step = static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"Step", 10, iniPath));
     cfg->stepPercent = ClampInt(step, 1, 50);
+    int cStep = static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"ContrastStep", cfg->stepPercent, iniPath));
+    cfg->contrastStepPercent = ClampInt(cStep, 1, 50);
     cfg->syncAll = (GetPrivateProfileIntW(L"TigleDim", L"SyncAll", 0, iniPath) != 0);
     cfg->showContrast = (GetPrivateProfileIntW(L"TigleDim", L"ShowContrast", 1, iniPath) != 0);
+    cfg->linkBoth = (GetPrivateProfileIntW(L"TigleDim", L"LinkBoth", 0, iniPath) != 0);
 }
 
 bool SaveConfigBool(const wchar_t* key, bool value) {
@@ -134,6 +165,15 @@ bool SaveConfigBool(const wchar_t* key, bool value) {
     wchar_t iniPath[MAX_PATH] = {};
     if (!GetIniPath(iniPath, MAX_PATH)) return false;
     return WritePrivateProfileStringW(L"TigleDim", key, value ? L"1" : L"0", iniPath) == TRUE;
+}
+
+bool SaveConfigInt(const wchar_t* key, int value) {
+    if (!key) return false;
+    wchar_t iniPath[MAX_PATH] = {};
+    if (!GetIniPath(iniPath, MAX_PATH)) return false;
+    wchar_t buf[16] = {};
+    wsprintfW(buf, L"%d", value);
+    return WritePrivateProfileStringW(L"TigleDim", key, buf, iniPath) == TRUE;
 }
 
 } // namespace TigleDim
