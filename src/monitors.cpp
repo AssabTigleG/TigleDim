@@ -5,6 +5,7 @@
 #include <winioctl.h>
 
 #pragma comment(lib, "dxva2.lib")
+#pragma comment(lib, "gdi32.lib")
 #pragma comment(lib, "user32.lib")
 
 namespace TigleDim {
@@ -38,11 +39,31 @@ DWORD FromPercent(int pct, DWORD minVal, DWORD maxVal) {
     return minVal + static_cast<DWORD>((static_cast<unsigned long long>(pct) * (maxVal - minVal) + 50) / 100);
 }
 
+void DetectWarmth(MonitorInfo* info) {
+    if (!info || info->deviceName[0] == L'\0') return;
+    HDC hdc = CreateDCW(L"DISPLAY", info->deviceName, nullptr, nullptr);
+    if (!hdc) return;
+
+    WORD ramp[3][256] = {};
+    if (GetDeviceGammaRamp(hdc, ramp)) {
+        info->supportsWarmth = true;
+        // Blue channel at index 255: 65535 = 0% warmth, ~28835 (0.44 * 65535) = 100% warmth
+        int bRatio = static_cast<int>((static_cast<unsigned long long>(ramp[2][255]) * 10000 + 32767) / 65535);
+        int pct = (10000 - bRatio + 28) / 56;
+        info->warmth = ClampInt(pct, 0, 100);
+    }
+    DeleteDC(hdc);
+}
+
 BOOL CALLBACK MonitorEnumProc(HMONITOR hMonitor, HDC, LPRECT, LPARAM dwData) {
     auto* list = reinterpret_cast<MonitorList*>(dwData);
     if (!list || list->count >= kMaxMonitors) {
         return FALSE;
     }
+
+    MONITORINFOEXW mi = {};
+    mi.cbSize = sizeof(mi);
+    GetMonitorInfoW(hMonitor, &mi);
 
     DWORD physCount = 0;
     if (!GetNumberOfPhysicalMonitorsFromHMONITOR(hMonitor, &physCount) || physCount == 0) {
@@ -77,6 +98,8 @@ BOOL CALLBACK MonitorEnumProc(HMONITOR hMonitor, HDC, LPRECT, LPARAM dwData) {
             info = MonitorInfo{};
             info.backend = MonitorBackend::DdcCi;
             info.handle = phys[i].hPhysicalMonitor;
+            StrCopy(info.deviceName, _countof(info.deviceName), mi.szDevice);
+            DetectWarmth(&info);
 
             if (phys[i].szPhysicalMonitorDescription[0] != L'\0') {
                 StrCopy(info.name, _countof(info.name), phys[i].szPhysicalMonitorDescription);
@@ -134,6 +157,16 @@ void TryAddInternalLcd(MonitorList* list) {
         info.backend = MonitorBackend::InternalLcd;
         info.handle = hLcd;
         StrCopy(info.name, _countof(info.name), L"Internal Display");
+
+        DISPLAY_DEVICEW dd = {};
+        dd.cb = sizeof(dd);
+        for (DWORD idx = 0; EnumDisplayDevicesW(nullptr, idx, &dd, 0); ++idx) {
+            if (dd.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE) {
+                StrCopy(info.deviceName, _countof(info.deviceName), dd.DeviceName);
+                break;
+            }
+        }
+        DetectWarmth(&info);
         info.supportsBrightness = true;
         info.minBrightness = 0;
         info.maxBrightness = 100;
@@ -206,6 +239,45 @@ bool SetMonitorContrastPct(MonitorInfo* mon, int pct) {
         return true;
     }
     return false;
+}
+
+bool SetMonitorWarmthPct(MonitorInfo* mon, int pct) {
+    if (!mon || !mon->supportsWarmth || mon->deviceName[0] == L'\0') {
+        return false;
+    }
+    pct = ClampInt(pct, 0, 100);
+
+    HDC hdc = CreateDCW(L"DISPLAY", mon->deviceName, nullptr, nullptr);
+    if (!hdc) return false;
+
+    const unsigned long long gScale = static_cast<unsigned long long>(10000 - 28 * pct);
+    const unsigned long long bScale = static_cast<unsigned long long>(10000 - 56 * pct);
+
+    WORD ramp[3][256] = {};
+    for (int i = 0; i < 256; ++i) {
+        unsigned long long base = static_cast<unsigned long long>(i) * 257ULL;
+        ramp[0][i] = static_cast<WORD>(base);
+        ramp[1][i] = static_cast<WORD>((base * gScale + 5000ULL) / 10000ULL);
+        ramp[2][i] = static_cast<WORD>((base * bScale + 5000ULL) / 10000ULL);
+    }
+
+    BOOL ok = SetDeviceGammaRamp(hdc, ramp);
+    DeleteDC(hdc);
+
+    if (ok) {
+        mon->warmth = pct;
+        return true;
+    }
+    return false;
+}
+
+void ResetAllWarmth(MonitorList* list) {
+    if (!list) return;
+    for (int i = 0; i < list->count; ++i) {
+        if (list->items[i].supportsWarmth && list->items[i].warmth > 0) {
+            SetMonitorWarmthPct(&list->items[i], 0);
+        }
+    }
 }
 
 } // namespace TigleDim

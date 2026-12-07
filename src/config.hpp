@@ -28,10 +28,20 @@ struct AppConfig {
     UINT bothDownVk = VK_DOWN;
     wchar_t bothDownLabel[64] = L"Ctrl + Shift + Alt + Down";
 
+    UINT warmthUpModifiers = MOD_CONTROL | MOD_ALT;
+    UINT warmthUpVk = VK_PRIOR;
+    wchar_t warmthUpLabel[64] = L"Ctrl + Alt + PageUp";
+
+    UINT warmthDownModifiers = MOD_CONTROL | MOD_ALT;
+    UINT warmthDownVk = VK_NEXT;
+    wchar_t warmthDownLabel[64] = L"Ctrl + Alt + PageDown";
+
     int stepPercent = 10;
     int contrastStepPercent = 10;
+    int warmthStepPercent = 10;
     bool syncAll = false;
     bool showContrast = true;
+    bool showWarmth = true;
     bool linkBoth = false;
 };
 
