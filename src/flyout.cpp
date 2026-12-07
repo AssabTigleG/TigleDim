@@ -11,11 +11,17 @@ namespace {
 
 constexpr wchar_t FLYOUT_CLASS[] = L"TigleDimFlyoutClass";
 constexpr UINT_PTR APPLY_TIMER_ID = 1;
-constexpr int MAX_SLIDERS = kMaxMonitors * 2;
+constexpr int MAX_SLIDERS = kMaxMonitors * 3;
+
+enum class SliderKind {
+    Brightness,
+    Contrast,
+    Warmth
+};
 
 struct SliderHit {
     int monitorIndex = -1;
-    bool isContrast = false;
+    SliderKind kind = SliderKind::Brightness;
     RECT trackRect = {};
 };
 
@@ -33,6 +39,7 @@ struct FlyoutState {
     int activeSlider = -1;
     bool dirtyBrightness[kMaxMonitors] = {};
     bool dirtyContrast[kMaxMonitors] = {};
+    bool dirtyWarmth[kMaxMonitors] = {};
     bool timerActive = false;
 };
 
@@ -80,14 +87,21 @@ void ComputeLayout(HWND hwnd, FlyoutState* st, int* outW, int* outH) {
             if (m.supportsBrightness && st->sliderCount < MAX_SLIDERS) {
                 SliderHit& sh = st->sliders[st->sliderCount++];
                 sh.monitorIndex = i;
-                sh.isContrast = false;
+                sh.kind = SliderKind::Brightness;
                 sh.trackRect = { pad + Scale(st, 22), y, width - pad - Scale(st, 42), y + rowH };
                 y += rowH;
             }
             if (st->config && st->config->showContrast && m.supportsContrast && st->sliderCount < MAX_SLIDERS) {
                 SliderHit& sh = st->sliders[st->sliderCount++];
                 sh.monitorIndex = i;
-                sh.isContrast = true;
+                sh.kind = SliderKind::Contrast;
+                sh.trackRect = { pad + Scale(st, 22), y, width - pad - Scale(st, 42), y + rowH };
+                y += rowH;
+            }
+            if (st->config && st->config->showWarmth && m.supportsWarmth && st->sliderCount < MAX_SLIDERS) {
+                SliderHit& sh = st->sliders[st->sliderCount++];
+                sh.monitorIndex = i;
+                sh.kind = SliderKind::Warmth;
                 sh.trackRect = { pad + Scale(st, 22), y, width - pad - Scale(st, 42), y + rowH };
                 y += rowH;
             }
@@ -110,6 +124,10 @@ void FlushDirtyMonitors(HWND hwnd, FlyoutState* st) {
             st->dirtyContrast[i] = false;
             SetMonitorContrastPct(&st->monitors->items[i], st->monitors->items[i].contrast);
         }
+        if (st->dirtyWarmth[i]) {
+            st->dirtyWarmth[i] = false;
+            SetMonitorWarmthPct(&st->monitors->items[i], st->monitors->items[i].warmth);
+        }
     }
     if (st->timerActive) {
         KillTimer(hwnd, APPLY_TIMER_ID);
@@ -126,34 +144,52 @@ void ApplySliderValueFromX(HWND hwnd, FlyoutState* st, int sliderIdx, int x) {
     int pct = ((x - sh.trackRect.left) * 100 + trackW / 2) / trackW;
     pct = ClampInt(pct, 0, 100);
 
+    bool sync = (st->config && st->config->syncAll);
     bool linkBoth = (st->config && st->config->linkBoth);
 
-    if (!sh.isContrast && st->config && st->config->syncAll) {
-        for (int i = 0; i < st->monitors->count; ++i) {
-            if (st->monitors->items[i].supportsBrightness && st->monitors->items[i].brightness != pct) {
-                st->monitors->items[i].brightness = pct;
-                st->dirtyBrightness[i] = true;
+    if (sh.kind == SliderKind::Brightness) {
+        if (sync) {
+            for (int i = 0; i < st->monitors->count; ++i) {
+                if (st->monitors->items[i].supportsBrightness && st->monitors->items[i].brightness != pct) {
+                    st->monitors->items[i].brightness = pct;
+                    st->dirtyBrightness[i] = true;
+                }
+                if (linkBoth && st->monitors->items[i].supportsContrast && st->monitors->items[i].contrast != pct) {
+                    st->monitors->items[i].contrast = pct;
+                    st->dirtyContrast[i] = true;
+                }
             }
-            if (linkBoth && st->monitors->items[i].supportsContrast && st->monitors->items[i].contrast != pct) {
-                st->monitors->items[i].contrast = pct;
-                st->dirtyContrast[i] = true;
+        } else {
+            MonitorInfo& m = st->monitors->items[sh.monitorIndex];
+            if (m.brightness != pct) {
+                m.brightness = pct;
+                st->dirtyBrightness[sh.monitorIndex] = true;
+            }
+            if (linkBoth && m.supportsContrast && m.contrast != pct) {
+                m.contrast = pct;
+                st->dirtyContrast[sh.monitorIndex] = true;
             }
         }
-    } else if (!sh.isContrast) {
-        MonitorInfo& m = st->monitors->items[sh.monitorIndex];
-        if (m.brightness != pct) {
-            m.brightness = pct;
-            st->dirtyBrightness[sh.monitorIndex] = true;
-        }
-        if (linkBoth && m.supportsContrast && m.contrast != pct) {
-            m.contrast = pct;
-            st->dirtyContrast[sh.monitorIndex] = true;
-        }
-    } else {
+    } else if (sh.kind == SliderKind::Contrast) {
         MonitorInfo& m = st->monitors->items[sh.monitorIndex];
         if (m.contrast != pct) {
             m.contrast = pct;
             st->dirtyContrast[sh.monitorIndex] = true;
+        }
+    } else {
+        if (sync) {
+            for (int i = 0; i < st->monitors->count; ++i) {
+                if (st->monitors->items[i].supportsWarmth && st->monitors->items[i].warmth != pct) {
+                    st->monitors->items[i].warmth = pct;
+                    st->dirtyWarmth[i] = true;
+                }
+            }
+        } else {
+            MonitorInfo& m = st->monitors->items[sh.monitorIndex];
+            if (m.warmth != pct) {
+                m.warmth = pct;
+                st->dirtyWarmth[sh.monitorIndex] = true;
+            }
         }
     }
 
@@ -244,9 +280,10 @@ void DrawFlyout(HWND hwnd, HDC hdc, const FlyoutState* st) {
             SelectObject(hdcBack, hFontText);
             SetTextColor(hdcBack, mutedCol);
             RECT tagRc = { pad, sh.trackRect.top, pad + Scale(st, 18), sh.trackRect.bottom };
-            DrawTextW(hdcBack, sh.isContrast ? L"C" : L"B", -1, &tagRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+            const wchar_t* tag = (sh.kind == SliderKind::Contrast) ? L"C" : ((sh.kind == SliderKind::Warmth) ? L"W" : L"B");
+            DrawTextW(hdcBack, tag, -1, &tagRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
-            int val = sh.isContrast ? m.contrast : m.brightness;
+            int val = (sh.kind == SliderKind::Contrast) ? m.contrast : ((sh.kind == SliderKind::Warmth) ? m.warmth : m.brightness);
             int cy = (sh.trackRect.top + sh.trackRect.bottom) / 2;
             int trackH = Scale(st, 4);
             int trackW = sh.trackRect.right - sh.trackRect.left;
@@ -369,7 +406,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
                 if (PtInRect(&st->sliders[i].trackRect, pt)) {
                     const SliderHit& sh = st->sliders[i];
                     const MonitorInfo& m = st->monitors->items[sh.monitorIndex];
-                    int cur = sh.isContrast ? m.contrast : m.brightness;
+                    int cur = (sh.kind == SliderKind::Contrast) ? m.contrast : ((sh.kind == SliderKind::Warmth) ? m.warmth : m.brightness);
                     int next = ClampInt(cur + delta, 0, 100);
                     int trackW = sh.trackRect.right - sh.trackRect.left;
                     int fakeX = sh.trackRect.left + (trackW * next) / 100;

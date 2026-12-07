@@ -16,6 +16,8 @@ constexpr int HOTKEY_CONTRAST_UP_ID = 203;
 constexpr int HOTKEY_CONTRAST_DOWN_ID = 204;
 constexpr int HOTKEY_BOTH_UP_ID = 205;
 constexpr int HOTKEY_BOTH_DOWN_ID = 206;
+constexpr int HOTKEY_WARMTH_UP_ID = 207;
+constexpr int HOTKEY_WARMTH_DOWN_ID = 208;
 constexpr wchar_t MAIN_CLASS[] = L"TigleDimMessageWindowClass";
 
 TigleDim::AppConfig g_config;
@@ -50,12 +52,23 @@ int RunCli(int argc, wchar_t** argv) {
             for (int i = 0; i < list.count; ++i) {
                 const auto& m = list.items[i];
                 wchar_t line[256] = {};
-                if (m.supportsContrast) {
-                    wsprintfW(line, L"[%d] %s | Brightness: %d%% | Contrast: %d%%\r\n",
-                              i, m.name, m.brightness, m.contrast);
-                } else {
-                    wsprintfW(line, L"[%d] %s | Brightness: %d%%\r\n", i, m.name, m.brightness);
+                wsprintfW(line, L"[%d] %s", i, m.name);
+                if (m.supportsBrightness) {
+                    wchar_t part[48] = {};
+                    wsprintfW(part, L" | Brightness: %d%%", m.brightness);
+                    TigleDim::StrCopy(line + TigleDim::StrLen(line), _countof(line) - TigleDim::StrLen(line), part);
                 }
+                if (m.supportsContrast) {
+                    wchar_t part[48] = {};
+                    wsprintfW(part, L" | Contrast: %d%%", m.contrast);
+                    TigleDim::StrCopy(line + TigleDim::StrLen(line), _countof(line) - TigleDim::StrLen(line), part);
+                }
+                if (m.supportsWarmth) {
+                    wchar_t part[48] = {};
+                    wsprintfW(part, L" | Warmth: %d%%", m.warmth);
+                    TigleDim::StrCopy(line + TigleDim::StrLen(line), _countof(line) - TigleDim::StrLen(line), part);
+                }
+                TigleDim::StrCopy(line + TigleDim::StrLen(line), _countof(line) - TigleDim::StrLen(line), L"\r\n");
                 WriteStdout(line);
             }
         }
@@ -123,8 +136,40 @@ int RunCli(int argc, wchar_t** argv) {
                 TigleDim::SetMonitorContrastPct(&list.items[i], list.items[i].contrast + delta);
             }
         }
+    } else if (TigleDim::StrEqI(cmd, L"/warmth") || TigleDim::StrEqI(cmd, L"-warmth")) {
+        bool ok1 = false, ok2 = false;
+        if (argc == 3) {
+            int val = TigleDim::ParseInt(argv[2], &ok1);
+            if (!ok1) {
+                exitCode = 1;
+            } else {
+                for (int i = 0; i < list.count; ++i) {
+                    TigleDim::SetMonitorWarmthPct(&list.items[i], val);
+                }
+            }
+        } else if (argc >= 4) {
+            int idx = TigleDim::ParseInt(argv[2], &ok1);
+            int val = TigleDim::ParseInt(argv[3], &ok2);
+            if (!ok1 || !ok2 || idx < 0 || idx >= list.count) {
+                exitCode = 1;
+            } else {
+                TigleDim::SetMonitorWarmthPct(&list.items[idx], val);
+            }
+        } else {
+            exitCode = 1;
+        }
+    } else if (TigleDim::StrEqI(cmd, L"/warmth-delta") || TigleDim::StrEqI(cmd, L"-warmth-delta")) {
+        bool ok = false;
+        int delta = (argc >= 3) ? TigleDim::ParseInt(argv[2], &ok) : 0;
+        if (!ok) {
+            exitCode = 1;
+        } else {
+            for (int i = 0; i < list.count; ++i) {
+                TigleDim::SetMonitorWarmthPct(&list.items[i], list.items[i].warmth + delta);
+            }
+        }
     } else {
-        WriteStdout(L"Usage: TigleDim.exe [/get | /set [index] <0-100> | /contrast [index] <0-100> | /delta <+/-N> | /contrast-delta <+/-N>]\r\n");
+        WriteStdout(L"Usage: TigleDim.exe [/get | /set [index] <0-100> | /contrast [index] <0-100> | /warmth [index] <0-100> | /delta <+/-N> | /contrast-delta <+/-N> | /warmth-delta <+/-N>]\r\n");
         exitCode = 1;
     }
 
@@ -139,12 +184,16 @@ void RegisterHotkeys(HWND hwnd) {
     UnregisterHotKey(hwnd, HOTKEY_CONTRAST_DOWN_ID);
     UnregisterHotKey(hwnd, HOTKEY_BOTH_UP_ID);
     UnregisterHotKey(hwnd, HOTKEY_BOTH_DOWN_ID);
+    UnregisterHotKey(hwnd, HOTKEY_WARMTH_UP_ID);
+    UnregisterHotKey(hwnd, HOTKEY_WARMTH_DOWN_ID);
     RegisterHotKey(hwnd, HOTKEY_UP_ID, g_config.upModifiers, g_config.upVk);
     RegisterHotKey(hwnd, HOTKEY_DOWN_ID, g_config.downModifiers, g_config.downVk);
     RegisterHotKey(hwnd, HOTKEY_CONTRAST_UP_ID, g_config.contrastUpModifiers, g_config.contrastUpVk);
     RegisterHotKey(hwnd, HOTKEY_CONTRAST_DOWN_ID, g_config.contrastDownModifiers, g_config.contrastDownVk);
     RegisterHotKey(hwnd, HOTKEY_BOTH_UP_ID, g_config.bothUpModifiers, g_config.bothUpVk);
     RegisterHotKey(hwnd, HOTKEY_BOTH_DOWN_ID, g_config.bothDownModifiers, g_config.bothDownVk);
+    RegisterHotKey(hwnd, HOTKEY_WARMTH_UP_ID, g_config.warmthUpModifiers, g_config.warmthUpVk);
+    RegisterHotKey(hwnd, HOTKEY_WARMTH_DOWN_ID, g_config.warmthDownModifiers, g_config.warmthDownVk);
 }
 
 void StepBrightnessAll(int delta) {
@@ -183,6 +232,17 @@ void StepBothAll(int brightDelta, int contrastDelta) {
     }
 }
 
+void StepWarmthAll(int delta) {
+    for (int i = 0; i < g_monitors.count; ++i) {
+        if (g_monitors.items[i].supportsWarmth) {
+            TigleDim::SetMonitorWarmthPct(&g_monitors.items[i], g_monitors.items[i].warmth + delta);
+        }
+    }
+    if (TigleDim::IsFlyoutVisible(g_hwndFlyout)) {
+        TigleDim::RefreshFlyout(g_hwndFlyout);
+    }
+}
+
 LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     switch (uMsg) {
         case WM_HOTKEY: {
@@ -206,6 +266,10 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
                 StepBothAll(g_config.stepPercent, g_config.contrastStepPercent);
             } else if (wParam == HOTKEY_BOTH_DOWN_ID) {
                 StepBothAll(-g_config.stepPercent, -g_config.contrastStepPercent);
+            } else if (wParam == HOTKEY_WARMTH_UP_ID) {
+                StepWarmthAll(g_config.warmthStepPercent);
+            } else if (wParam == HOTKEY_WARMTH_DOWN_ID) {
+                StepWarmthAll(-g_config.warmthStepPercent);
             }
             return 0;
         }
@@ -214,7 +278,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
             if (lParam == WM_LBUTTONUP) {
                 TigleDim::ToggleFlyout(g_hwndFlyout);
             } else if (lParam == WM_RBUTTONUP || lParam == WM_CONTEXTMENU) {
-                TigleDim::ShowTrayMenu(hwnd, g_config.syncAll, g_config.showContrast,
+                TigleDim::ShowTrayMenu(hwnd, g_config.syncAll, g_config.showContrast, g_config.showWarmth,
                                        g_config.linkBoth, g_config.stepPercent, g_config.contrastStepPercent);
             }
             return 0;
@@ -276,6 +340,19 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
                         TigleDim::RefreshFlyout(g_hwndFlyout);
                     }
                     break;
+                case TigleDim::ID_TRAY_SHOW_WARMTH:
+                    g_config.showWarmth = !g_config.showWarmth;
+                    TigleDim::SaveConfigBool(L"ShowWarmth", g_config.showWarmth);
+                    if (TigleDim::IsFlyoutVisible(g_hwndFlyout)) {
+                        TigleDim::RefreshFlyout(g_hwndFlyout);
+                    }
+                    break;
+                case TigleDim::ID_TRAY_RESET_WARMTH:
+                    TigleDim::ResetAllWarmth(&g_monitors);
+                    if (TigleDim::IsFlyoutVisible(g_hwndFlyout)) {
+                        TigleDim::RefreshFlyout(g_hwndFlyout);
+                    }
+                    break;
                 case TigleDim::ID_TRAY_REFRESH:
                     TigleDim::EnumerateControllableMonitors(&g_monitors);
                     if (TigleDim::IsFlyoutVisible(g_hwndFlyout)) {
@@ -307,10 +384,13 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
             UnregisterHotKey(hwnd, HOTKEY_CONTRAST_DOWN_ID);
             UnregisterHotKey(hwnd, HOTKEY_BOTH_UP_ID);
             UnregisterHotKey(hwnd, HOTKEY_BOTH_DOWN_ID);
+            UnregisterHotKey(hwnd, HOTKEY_WARMTH_UP_ID);
+            UnregisterHotKey(hwnd, HOTKEY_WARMTH_DOWN_ID);
             if (g_hwndFlyout) {
                 DestroyWindow(g_hwndFlyout);
                 g_hwndFlyout = nullptr;
             }
+            TigleDim::ResetAllWarmth(&g_monitors);
             TigleDim::ReleaseMonitors(&g_monitors);
             PostQuitMessage(0);
             return 0;

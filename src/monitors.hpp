@@ -14,6 +14,7 @@ struct MonitorInfo {
     MonitorBackend backend = MonitorBackend::DdcCi;
     HANDLE handle = nullptr; // Physical monitor handle (DdcCi) or \\.\LCD handle (InternalLcd)
     wchar_t name[128] = {};
+    wchar_t deviceName[32] = {};
 
     bool supportsBrightness = false;
     int brightness = 0;       // 0..100
@@ -24,6 +25,9 @@ struct MonitorInfo {
     int contrast = 0;         // 0..100
     DWORD minContrast = 0;
     DWORD maxContrast = 100;
+
+    bool supportsWarmth = false;
+    int warmth = 0;           // 0..100 (0 = 6500K neutral, 100 = ~2700K warm)
 };
 
 struct MonitorList {
@@ -42,5 +46,11 @@ bool SetMonitorBrightnessPct(MonitorInfo* mon, int pct);
 
 // Sets contrast (0..100) for a single monitor and updates its cached value.
 bool SetMonitorContrastPct(MonitorInfo* mon, int pct);
+
+// Sets color warmth (0..100) via software gamma ramp and updates cached value.
+bool SetMonitorWarmthPct(MonitorInfo* mon, int pct);
+
+// Resets warmth to 0% (neutral 6500K) on all monitors with warmth > 0.
+void ResetAllWarmth(MonitorList* list);
 
 } // namespace TigleDim

@@ -151,12 +151,29 @@ void LoadConfig(AppConfig* cfg) {
         StrCopy(cfg->bothDownLabel, _countof(cfg->bothDownLabel), buf);
     }
 
+    GetPrivateProfileStringW(L"TigleDim", L"WarmthHotkeyUp", L"Ctrl+Alt+PageUp", buf, _countof(buf), iniPath);
+    if (ParseHotkeyString(buf, &mods, &vk)) {
+        cfg->warmthUpModifiers = mods;
+        cfg->warmthUpVk = vk;
+        StrCopy(cfg->warmthUpLabel, _countof(cfg->warmthUpLabel), buf);
+    }
+
+    GetPrivateProfileStringW(L"TigleDim", L"WarmthHotkeyDown", L"Ctrl+Alt+PageDown", buf, _countof(buf), iniPath);
+    if (ParseHotkeyString(buf, &mods, &vk)) {
+        cfg->warmthDownModifiers = mods;
+        cfg->warmthDownVk = vk;
+        StrCopy(cfg->warmthDownLabel, _countof(cfg->warmthDownLabel), buf);
+    }
+
     int step = static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"Step", 10, iniPath));
     cfg->stepPercent = ClampInt(step, 1, 50);
     int cStep = static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"ContrastStep", cfg->stepPercent, iniPath));
     cfg->contrastStepPercent = ClampInt(cStep, 1, 50);
+    int wStep = static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"WarmthStep", 10, iniPath));
+    cfg->warmthStepPercent = ClampInt(wStep, 1, 50);
     cfg->syncAll = (GetPrivateProfileIntW(L"TigleDim", L"SyncAll", 0, iniPath) != 0);
     cfg->showContrast = (GetPrivateProfileIntW(L"TigleDim", L"ShowContrast", 1, iniPath) != 0);
+    cfg->showWarmth = (GetPrivateProfileIntW(L"TigleDim", L"ShowWarmth", 1, iniPath) != 0);
     cfg->linkBoth = (GetPrivateProfileIntW(L"TigleDim", L"LinkBoth", 0, iniPath) != 0);
 }
 
