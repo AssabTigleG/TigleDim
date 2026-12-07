@@ -1,6 +1,6 @@
 # AGENTS.md — TigleDim
 
-Ultra-lightweight native Win32/C++20 multi-monitor brightness & contrast utility (`bin/TigleDim.exe`, ~28 KB, zero CRT DLL dependencies, 0% idle CPU).
+Ultra-lightweight native Win32/C++20 multi-monitor brightness, contrast, & warmth utility (`bin/TigleDim.exe`, ~38 KB, zero CRT DLL dependencies, 0% idle CPU).
 
 ---
 
@@ -38,9 +38,9 @@ Ultra-lightweight native Win32/C++20 multi-monitor brightness & contrast utility
 
 ## Module Architecture
 
-- `src/main.cpp` — `wWinMainCRTStartup`, CLI (`/get`, `/set`, `/contrast`, `/delta`), hotkeys, `WM_DISPLAYCHANGE` / `WM_POWERBROADCAST`.
-- `src/monitors.cpp` — External DDC/CI (`dxva2.dll`) + internal `\\.\LCD` (`DeviceIoControl`) monitor enumeration and 0–100% control.
+- `src/main.cpp` — `wWinMainCRTStartup`, CLI (`/get`, `/set`, `/contrast`, `/warmth`, `*-delta`), hotkeys, `WM_DISPLAYCHANGE` / `WM_POWERBROADCAST`.
+- `src/monitors.cpp` — External DDC/CI (`dxva2.dll`), internal `\\.\LCD` (`DeviceIoControl`), and `SetDeviceGammaRamp` warmth control.
 - `src/flyout.cpp` — Theme-aware docked popup, custom GDI sliders, **Sync All** pill, and 35 ms DDC/CI write coalescing.
-- `src/tray.cpp` — Tray icon (`IDI_LUMITRAY`), right-click menu, and `HKCU\...\Run` startup management.
+- `src/tray.cpp` — Tray icon (`IDI_TIGLEDIM`), right-click menu with step submenus, and `HKCU\...\Run` startup management.
 - `src/config.cpp` — Optional `TigleDim.ini` reader/writer (`GetPrivateProfile*` / `WritePrivateProfileStringW`).
 - `src/strutil.hpp` & `src/crt_stubs.cpp` — Inline Win32 string helpers and non-`/GL` `memset`/`memcpy` stubs.

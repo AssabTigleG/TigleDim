@@ -11,3 +11,6 @@ Engineering conventions distilled from TigleDim development and verification. Po
 5. Define `IOCTL_VIDEO_QUERY_SUPPORTED_BRIGHTNESS` (`0x125`), `IOCTL_VIDEO_QUERY_DISPLAY_BRIGHTNESS` (`0x126`), and `IOCTL_VIDEO_SET_DISPLAY_BRIGHTNESS` (`0x127`) via `CTL_CODE` with `<winioctl.h>` rather than depending on WDK `<ntddvdeo.h>`.
 6. In `/SUBSYSTEM:WINDOWS` binaries with CLI flags, call `AttachConsole(ATTACH_PARENT_PROCESS)` and write UTF-8 via `WideCharToMultiByte` + `WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), ...)` so both consoles and piped shells receive output.
 7. Always call `PostMessageW(hwnd, WM_NULL, 0, 0)` immediately after `TrackPopupMenu` so the tray context menu dismisses reliably on outside clicks.
+8. Compute `SetDeviceGammaRamp` RGB scales using 64-bit integer fixed-point math (`10000 - 28 * pct` and `10000 - 56 * pct`) so zero floating-point CRT intrinsics are pulled in under `/NODEFAULTLIB`.
+9. Always call `ResetAllWarmth(&g_monitors)` in `WM_DESTROY` during GUI daemon exit while leaving warmth applied after single-shot CLI `/warmth` invocations.
+10. Stop any running `TigleDim.exe` instance before running `build.bat` so `link.exe` does not fail with `LNK1104` on `bin\TigleDim.exe`.
