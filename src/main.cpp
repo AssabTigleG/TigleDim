@@ -18,11 +18,13 @@ constexpr int HOTKEY_BOTH_UP_ID = 205;
 constexpr int HOTKEY_BOTH_DOWN_ID = 206;
 constexpr int HOTKEY_WARMTH_UP_ID = 207;
 constexpr int HOTKEY_WARMTH_DOWN_ID = 208;
+constexpr UINT_PTR SCHEDULE_TIMER_ID = 1;
 constexpr wchar_t MAIN_CLASS[] = L"TigleDimMessageWindowClass";
 
 TigleDim::AppConfig g_config;
 TigleDim::MonitorList g_monitors;
 HWND g_hwndFlyout = nullptr;
+int g_lastAppliedPhase = -1; // -1 = unset, 0 = day, 1 = night
 
 void WriteStdout(const wchar_t* text) {
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -243,6 +245,57 @@ void StepWarmthAll(int delta) {
     }
 }
 
+bool IsNightHour(int hour) {
+    if (g_config.dayStartHour < g_config.nightStartHour) {
+        return (hour < g_config.dayStartHour || hour >= g_config.nightStartHour);
+    }
+    if (g_config.dayStartHour > g_config.nightStartHour) {
+        return (hour >= g_config.nightStartHour && hour < g_config.dayStartHour);
+    }
+    return false;
+}
+
+void ApplyAutoSchedule(HWND hwnd, bool forceApply) {
+    if (!g_config.autoSchedule) {
+        KillTimer(hwnd, SCHEDULE_TIMER_ID);
+        g_lastAppliedPhase = -1;
+        return;
+    }
+
+    SYSTEMTIME st = {};
+    GetLocalTime(&st);
+    int phase = IsNightHour(st.wHour) ? 1 : 0;
+
+    if (forceApply || phase != g_lastAppliedPhase) {
+        g_lastAppliedPhase = phase;
+        int targetB = (phase == 1) ? g_config.nightBrightness : g_config.dayBrightness;
+        int targetC = (phase == 1) ? g_config.nightContrast : g_config.dayContrast;
+        int targetW = (phase == 1) ? g_config.nightWarmth : g_config.dayWarmth;
+
+        for (int i = 0; i < g_monitors.count; ++i) {
+            if (g_monitors.items[i].supportsBrightness) {
+                TigleDim::SetMonitorBrightnessPct(&g_monitors.items[i], targetB);
+            }
+            if (g_monitors.items[i].supportsContrast) {
+                TigleDim::SetMonitorContrastPct(&g_monitors.items[i], targetC);
+            }
+            if (g_monitors.items[i].supportsWarmth) {
+                TigleDim::SetMonitorWarmthPct(&g_monitors.items[i], targetW);
+            }
+        }
+        if (TigleDim::IsFlyoutVisible(g_hwndFlyout)) {
+            TigleDim::RefreshFlyout(g_hwndFlyout);
+        }
+    }
+
+    // Wake up once at the next top of the hour (:00)
+    int remainingMs = (60 - st.wMinute) * 60000 - st.wSecond * 1000 - st.wMilliseconds;
+    if (remainingMs < 1000 || remainingMs > 3600000) {
+        remainingMs = 3600000;
+    }
+    SetTimer(hwnd, SCHEDULE_TIMER_ID, static_cast<UINT>(remainingMs), nullptr);
+}
+
 LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     switch (uMsg) {
         case WM_HOTKEY: {
@@ -279,7 +332,15 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
                 TigleDim::ToggleFlyout(g_hwndFlyout);
             } else if (lParam == WM_RBUTTONUP || lParam == WM_CONTEXTMENU) {
                 TigleDim::ShowTrayMenu(hwnd, g_config.syncAll, g_config.showContrast, g_config.showWarmth,
-                                       g_config.linkBoth, g_config.stepPercent, g_config.contrastStepPercent);
+                                       g_config.linkBoth, g_config.autoSchedule,
+                                       g_config.stepPercent, g_config.contrastStepPercent);
+            }
+            return 0;
+        }
+
+        case WM_TIMER: {
+            if (wParam == SCHEDULE_TIMER_ID) {
+                ApplyAutoSchedule(hwnd, false);
             }
             return 0;
         }
@@ -295,6 +356,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
         case WM_POWERBROADCAST: {
             if (wParam == PBT_APMRESUMEAUTOMATIC || wParam == PBT_APMRESUMESUSPEND) {
                 TigleDim::EnumerateControllableMonitors(&g_monitors);
+                ApplyAutoSchedule(hwnd, false);
             }
             return TRUE;
         }
@@ -303,6 +365,11 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
             switch (LOWORD(wParam)) {
                 case TigleDim::ID_TRAY_SHOW_FLYOUT:
                     TigleDim::ToggleFlyout(g_hwndFlyout);
+                    break;
+                case TigleDim::ID_TRAY_AUTO_SCHEDULE:
+                    g_config.autoSchedule = !g_config.autoSchedule;
+                    TigleDim::SaveConfigBool(L"AutoSchedule", g_config.autoSchedule);
+                    ApplyAutoSchedule(hwnd, true);
                     break;
                 case TigleDim::ID_TRAY_SYNC_ALL:
                     g_config.syncAll = !g_config.syncAll;
@@ -365,6 +432,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
                 case TigleDim::ID_TRAY_RELOAD_CONFIG:
                     TigleDim::LoadConfig(&g_config);
                     RegisterHotkeys(hwnd);
+                    ApplyAutoSchedule(hwnd, true);
                     if (TigleDim::IsFlyoutVisible(g_hwndFlyout)) {
                         TigleDim::RefreshFlyout(g_hwndFlyout);
                     }
@@ -377,6 +445,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
         }
 
         case WM_DESTROY: {
+            KillTimer(hwnd, SCHEDULE_TIMER_ID);
             TigleDim::RemoveTrayIcon(hwnd);
             UnregisterHotKey(hwnd, HOTKEY_UP_ID);
             UnregisterHotKey(hwnd, HOTKEY_DOWN_ID);
@@ -446,6 +515,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
 
     g_hwndFlyout = TigleDim::CreateFlyoutWindow(hInstance, hwnd, &g_monitors, &g_config);
     RegisterHotkeys(hwnd);
+    ApplyAutoSchedule(hwnd, true);
     TigleDim::EnsureDefaultStartup();
     TigleDim::AddTrayIcon(hwnd);
 
