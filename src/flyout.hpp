@@ -1,0 +1,20 @@
+#pragma once
+#include <windows.h>
+#include "config.hpp"
+#include "monitors.hpp"
+
+namespace LumiTray {
+
+// Creates the hidden flyout popup window (shown on demand via ToggleFlyout).
+HWND CreateFlyoutWindow(HINSTANCE hInstance, HWND hwndOwner, MonitorList* monitors, AppConfig* config);
+
+// Toggles the flyout visibility, refreshing layout and positioning above the taskbar.
+void ToggleFlyout(HWND hwndFlyout);
+
+// Refreshes flyout size/layout and repaints (e.g., after monitor hot-plug or hotkey change).
+void RefreshFlyout(HWND hwndFlyout);
+
+// Returns true if the flyout is currently visible.
+bool IsFlyoutVisible(HWND hwndFlyout);
+
+} // namespace LumiTray

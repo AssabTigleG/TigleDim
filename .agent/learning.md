@@ -1,0 +1,13 @@
+# Learnings
+
+Engineering conventions distilled from LumiTray development and verification. Points are strictly chronological, single-sentence imperatives without categorical subheadings.
+
+## 2026-12-07
+
+1. Prefix Win32-adjacent constants with `k` (e.g. `kMaxMonitors`) instead of uppercase macro-like names (`MAX_MONITORS`) to avoid collisions with `<windows.h>` preprocessor macros.
+2. Compile `src/crt_stubs.cpp` without `/GL` and declare `memset`/`memcpy` before `#pragma function(...)` to prevent MSVC `error C2268` and `error C2169` under `/NODEFAULTLIB`.
+3. Compile with `/GR-` and avoid C++ STL headers and `/EHsc` so `type_info::`vftable`` and CRT exception machinery are never referenced under `/NODEFAULTLIB`.
+4. Coalesce DDC/CI `SetMonitorBrightness` and `SetMonitorContrast` calls behind a 35 ms `SetTimer` during slider drags so slow I2C hardware writes never stall UI painting.
+5. Define `IOCTL_VIDEO_QUERY_SUPPORTED_BRIGHTNESS` (`0x125`), `IOCTL_VIDEO_QUERY_DISPLAY_BRIGHTNESS` (`0x126`), and `IOCTL_VIDEO_SET_DISPLAY_BRIGHTNESS` (`0x127`) via `CTL_CODE` with `<winioctl.h>` rather than depending on WDK `<ntddvdeo.h>`.
+6. In `/SUBSYSTEM:WINDOWS` binaries with CLI flags, call `AttachConsole(ATTACH_PARENT_PROCESS)` and write UTF-8 via `WideCharToMultiByte` + `WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), ...)` so both consoles and piped shells receive output.
+7. Always call `PostMessageW(hwnd, WM_NULL, 0, 0)` immediately after `TrackPopupMenu` so the tray context menu dismisses reliably on outside clicks.

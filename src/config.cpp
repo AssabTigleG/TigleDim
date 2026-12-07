@@ -1,0 +1,139 @@
+#include "config.hpp"
+#include "strutil.hpp"
+
+namespace LumiTray {
+
+static void TrimWhitespace(wchar_t* str) {
+    if (!str) return;
+    wchar_t* start = str;
+    while (*start == L' ' || *start == L'\t') ++start;
+    size_t len = StrLen(start);
+    while (len > 0 && (start[len - 1] == L' ' || start[len - 1] == L'\t')) {
+        --len;
+    }
+    if (start != str) {
+        for (size_t i = 0; i < len; ++i) {
+            str[i] = start[i];
+        }
+    }
+    str[len] = L'\0';
+}
+
+static UINT ParseVirtualKey(const wchar_t* token) {
+    if (!token || token[0] == L'\0') return 0;
+
+    if (token[1] == L'\0') {
+        wchar_t ch = ToUpperAscii(token[0]);
+        if ((ch >= L'0' && ch <= L'9') || (ch >= L'A' && ch <= L'Z')) {
+            return static_cast<UINT>(ch);
+        }
+        return 0;
+    }
+
+    if (token[0] == L'F' || token[0] == L'f') {
+        bool ok = false;
+        int fn = ParseInt(token + 1, &ok);
+        if (ok && fn >= 1 && fn <= 24) {
+            return static_cast<UINT>(VK_F1 + (fn - 1));
+        }
+    }
+
+    if (StrEqI(token, L"Up")) return VK_UP;
+    if (StrEqI(token, L"Down")) return VK_DOWN;
+    if (StrEqI(token, L"Left")) return VK_LEFT;
+    if (StrEqI(token, L"Right")) return VK_RIGHT;
+    if (StrEqI(token, L"PageUp") || StrEqI(token, L"PgUp")) return VK_PRIOR;
+    if (StrEqI(token, L"PageDown") || StrEqI(token, L"PgDn")) return VK_NEXT;
+    if (StrEqI(token, L"Plus") || StrEqI(token, L"Add")) return VK_OEM_PLUS;
+    if (StrEqI(token, L"Minus") || StrEqI(token, L"Subtract")) return VK_OEM_MINUS;
+
+    return 0;
+}
+
+static bool ParseHotkeyString(const wchar_t* spec, UINT* outMods, UINT* outVk) {
+    if (!spec || spec[0] == L'\0') return false;
+
+    wchar_t buf[64] = {};
+    StrCopy(buf, _countof(buf), spec);
+
+    UINT mods = 0;
+    UINT vk = 0;
+    wchar_t* p = buf;
+    while (*p != L'\0') {
+        wchar_t* sep = p;
+        while (*sep != L'\0' && *sep != L'+') ++sep;
+        bool hasMore = (*sep == L'+');
+        *sep = L'\0';
+
+        TrimWhitespace(p);
+        if (StrEqI(p, L"Ctrl") || StrEqI(p, L"Control")) {
+            mods |= MOD_CONTROL;
+        } else if (StrEqI(p, L"Alt")) {
+            mods |= MOD_ALT;
+        } else if (StrEqI(p, L"Shift")) {
+            mods |= MOD_SHIFT;
+        } else if (StrEqI(p, L"Win")) {
+            mods |= MOD_WIN;
+        } else if (*p != L'\0') {
+            vk = ParseVirtualKey(p);
+        }
+
+        p = hasMore ? (sep + 1) : sep;
+    }
+
+    if (mods == 0 || vk == 0) return false;
+    *outMods = mods;
+    *outVk = vk;
+    return true;
+}
+
+static bool GetIniPath(wchar_t* outPath, size_t outCount) {
+    if (!outPath || outCount == 0) return false;
+    DWORD len = GetModuleFileNameW(nullptr, outPath, static_cast<DWORD>(outCount));
+    if (len == 0 || len >= outCount) return false;
+
+    wchar_t* lastSlash = StrFindLast(outPath, L'\\');
+    if (!lastSlash) return false;
+    StrCopy(lastSlash + 1, outCount - static_cast<size_t>((lastSlash + 1) - outPath), L"LumiTray.ini");
+    return true;
+}
+
+void LoadConfig(AppConfig* cfg) {
+    if (!cfg) return;
+    *cfg = AppConfig{};
+
+    wchar_t iniPath[MAX_PATH] = {};
+    if (!GetIniPath(iniPath, MAX_PATH)) return;
+    if (GetFileAttributesW(iniPath) == INVALID_FILE_ATTRIBUTES) return;
+
+    wchar_t buf[64] = {};
+    UINT mods = 0, vk = 0;
+
+    GetPrivateProfileStringW(L"LumiTray", L"HotkeyUp", L"Ctrl+Alt+Up", buf, _countof(buf), iniPath);
+    if (ParseHotkeyString(buf, &mods, &vk)) {
+        cfg->upModifiers = mods;
+        cfg->upVk = vk;
+        StrCopy(cfg->upLabel, _countof(cfg->upLabel), buf);
+    }
+
+    GetPrivateProfileStringW(L"LumiTray", L"HotkeyDown", L"Ctrl+Alt+Down", buf, _countof(buf), iniPath);
+    if (ParseHotkeyString(buf, &mods, &vk)) {
+        cfg->downModifiers = mods;
+        cfg->downVk = vk;
+        StrCopy(cfg->downLabel, _countof(cfg->downLabel), buf);
+    }
+
+    int step = static_cast<int>(GetPrivateProfileIntW(L"LumiTray", L"Step", 10, iniPath));
+    cfg->stepPercent = ClampInt(step, 1, 50);
+    cfg->syncAll = (GetPrivateProfileIntW(L"LumiTray", L"SyncAll", 0, iniPath) != 0);
+    cfg->showContrast = (GetPrivateProfileIntW(L"LumiTray", L"ShowContrast", 1, iniPath) != 0);
+}
+
+bool SaveConfigBool(const wchar_t* key, bool value) {
+    if (!key) return false;
+    wchar_t iniPath[MAX_PATH] = {};
+    if (!GetIniPath(iniPath, MAX_PATH)) return false;
+    return WritePrivateProfileStringW(L"LumiTray", key, value ? L"1" : L"0", iniPath) == TRUE;
+}
+
+} // namespace LumiTray
