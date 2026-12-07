@@ -46,13 +46,14 @@ struct AppConfig {
 
     bool autoSchedule = false;
     int dayStartHour = 7;
-    int nightStartHour = 19;
+    int sunsetHour = 18;
+    int nightStartHour = 21;
     int dayBrightness = 70;
     int dayContrast = 50;
     int dayWarmth = 0;
     int nightBrightness = 25;
     int nightContrast = 30;
-    int nightWarmth = 60;
+    int nightWarmth = 75;
 };
 
 void LoadConfig(AppConfig* cfg);

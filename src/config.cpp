@@ -178,13 +178,14 @@ void LoadConfig(AppConfig* cfg) {
 
     cfg->autoSchedule = (GetPrivateProfileIntW(L"TigleDim", L"AutoSchedule", 0, iniPath) != 0);
     cfg->dayStartHour = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"DayStartHour", 7, iniPath)), 0, 23);
-    cfg->nightStartHour = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"NightStartHour", 19, iniPath)), 0, 23);
+    cfg->sunsetHour = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"SunsetHour", 18, iniPath)), 0, 23);
+    cfg->nightStartHour = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"NightStartHour", 21, iniPath)), 0, 23);
     cfg->dayBrightness = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"DayBrightness", 70, iniPath)), 0, 100);
     cfg->dayContrast = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"DayContrast", 50, iniPath)), 0, 100);
     cfg->dayWarmth = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"DayWarmth", 0, iniPath)), 0, 100);
     cfg->nightBrightness = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"NightBrightness", 25, iniPath)), 0, 100);
     cfg->nightContrast = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"NightContrast", 30, iniPath)), 0, 100);
-    cfg->nightWarmth = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"NightWarmth", 60, iniPath)), 0, 100);
+    cfg->nightWarmth = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"NightWarmth", 75, iniPath)), 0, 100);
 }
 
 bool SaveConfigBool(const wchar_t* key, bool value) {

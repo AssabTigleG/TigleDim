@@ -88,21 +88,21 @@ void ComputeLayout(HWND hwnd, FlyoutState* st, int* outW, int* outH) {
                 SliderHit& sh = st->sliders[st->sliderCount++];
                 sh.monitorIndex = i;
                 sh.kind = SliderKind::Brightness;
-                sh.trackRect = { pad + Scale(st, 22), y, width - pad - Scale(st, 42), y + rowH };
+                sh.trackRect = { pad + Scale(st, 22), y, width - pad - Scale(st, 48), y + rowH };
                 y += rowH;
             }
             if (st->config && st->config->showContrast && m.supportsContrast && st->sliderCount < MAX_SLIDERS) {
                 SliderHit& sh = st->sliders[st->sliderCount++];
                 sh.monitorIndex = i;
                 sh.kind = SliderKind::Contrast;
-                sh.trackRect = { pad + Scale(st, 22), y, width - pad - Scale(st, 42), y + rowH };
+                sh.trackRect = { pad + Scale(st, 22), y, width - pad - Scale(st, 48), y + rowH };
                 y += rowH;
             }
             if (st->config && st->config->showWarmth && m.supportsWarmth && st->sliderCount < MAX_SLIDERS) {
                 SliderHit& sh = st->sliders[st->sliderCount++];
                 sh.monitorIndex = i;
                 sh.kind = SliderKind::Warmth;
-                sh.trackRect = { pad + Scale(st, 22), y, width - pad - Scale(st, 42), y + rowH };
+                sh.trackRect = { pad + Scale(st, 22), y, width - pad - Scale(st, 48), y + rowH };
                 y += rowH;
             }
             y += monGap;
@@ -315,7 +315,11 @@ void DrawFlyout(HWND hwnd, HDC hdc, const FlyoutState* st) {
             DeleteObject(hThumbBorder);
 
             wchar_t pctText[16] = {};
-            wsprintfW(pctText, L"%d%%", val);
+            if (sh.kind == SliderKind::Warmth) {
+                wsprintfW(pctText, L"%dK", WarmthPctToKelvin(val));
+            } else {
+                wsprintfW(pctText, L"%d%%", val);
+            }
             SetTextColor(hdcBack, textCol);
             RECT valRc = { sh.trackRect.right + Scale(st, 6), sh.trackRect.top, w - pad, sh.trackRect.bottom };
             DrawTextW(hdcBack, pctText, -1, &valRc, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);

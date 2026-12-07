@@ -27,8 +27,15 @@ struct MonitorInfo {
     DWORD maxContrast = 100;
 
     bool supportsWarmth = false;
-    int warmth = 0;           // 0..100 (0 = 6500K neutral, 100 = ~2700K warm)
+    int warmth = 0;           // 0..100 (0 = 6500K neutral, 100 = 3400K halogen)
 };
+
+// Converts warmth percentage (0..100) to approximate color temperature in Kelvin (6500..3400).
+inline int WarmthPctToKelvin(int pct) {
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    return 6500 - pct * 31;
+}
 
 struct MonitorList {
     MonitorInfo items[kMaxMonitors] = {};
