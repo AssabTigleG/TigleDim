@@ -89,7 +89,9 @@ int RunCli(int argc, wchar_t** argv) {
                 exitCode = 1;
             } else {
                 for (int i = 0; i < list.count; ++i) {
-                    TigleDim::SetMonitorBrightnessPct(&list.items[i], val);
+                    if (!TigleDim::SetMonitorBrightnessPct(&list.items[i], val)) {
+                        exitCode = 1;
+                    }
                 }
             }
         } else if (argc >= 4) {

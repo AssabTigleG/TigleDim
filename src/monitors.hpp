@@ -12,7 +12,8 @@ enum class MonitorBackend {
 
 struct MonitorInfo {
     MonitorBackend backend = MonitorBackend::DdcCi;
-    HANDLE handle = nullptr; // Physical monitor handle (DdcCi) or \\.\LCD handle (InternalLcd)
+    HANDLE handle = nullptr; // Physical monitor handle (DdcCi, can be 0) or \\.\LCD handle
+    bool hasHandle = false;
     wchar_t name[128] = {};
     wchar_t deviceName[32] = {};
 

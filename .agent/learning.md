@@ -17,3 +17,4 @@ Engineering conventions distilled from TigleDim development and verification. Po
 11. Keep `SetDeviceGammaRamp` blue-channel scaling at or above `5100` (`0.51`, `3400K`) so stock Windows WDDM drivers accept all `0–100%` warmth values without `GdiICMGammaRange` registry edits.
 12. Schedule `AutoSchedule` with a single top-of-hour `SetTimer` (`(60 - st.wMinute) * 60000 - st.wSecond * 1000`) and a 12-month seasonal sun table (`AutoSun=1`) rather than 60-second polling.
 13. Dispatch flyout pill clicks (`Auto`, `Link`, `Pause 1h`, `Reset 6500K`) to `hwndOwner` via `WM_COMMAND` and render them with a shared `DrawPill` helper so tray and flyout share one state machine.
+14. Never use `!mon->handle` to validate `dxva2.dll` `PHYSICAL_MONITOR` handles because `hPhysicalMonitor` is a 0-based index whose first monitor handle is `0` (`NULL`); track validity with an explicit `bool hasHandle` flag.

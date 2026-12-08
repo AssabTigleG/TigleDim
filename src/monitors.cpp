@@ -98,6 +98,7 @@ BOOL CALLBACK MonitorEnumProc(HMONITOR hMonitor, HDC, LPRECT, LPARAM dwData) {
             info = MonitorInfo{};
             info.backend = MonitorBackend::DdcCi;
             info.handle = phys[i].hPhysicalMonitor;
+            info.hasHandle = true;
             StrCopy(info.deviceName, _countof(info.deviceName), mi.szDevice);
             DetectWarmth(&info);
 
@@ -156,6 +157,7 @@ void TryAddInternalLcd(MonitorList* list) {
         info = MonitorInfo{};
         info.backend = MonitorBackend::InternalLcd;
         info.handle = hLcd;
+        info.hasHandle = true;
         StrCopy(info.name, _countof(info.name), L"Internal Display");
 
         DISPLAY_DEVICEW dd = {};
@@ -191,20 +193,21 @@ void EnumerateControllableMonitors(MonitorList* list) {
 void ReleaseMonitors(MonitorList* list) {
     if (!list) return;
     for (int i = 0; i < list->count; ++i) {
-        if (list->items[i].handle) {
+        if (list->items[i].hasHandle) {
             if (list->items[i].backend == MonitorBackend::DdcCi) {
                 DestroyPhysicalMonitor(list->items[i].handle);
             } else {
                 CloseHandle(list->items[i].handle);
             }
             list->items[i].handle = nullptr;
+            list->items[i].hasHandle = false;
         }
     }
     list->count = 0;
 }
 
 bool SetMonitorBrightnessPct(MonitorInfo* mon, int pct) {
-    if (!mon || !mon->supportsBrightness || !mon->handle) return false;
+    if (!mon || !mon->supportsBrightness || !mon->hasHandle) return false;
     pct = ClampInt(pct, 0, 100);
 
     if (mon->backend == MonitorBackend::DdcCi) {
@@ -229,7 +232,7 @@ bool SetMonitorBrightnessPct(MonitorInfo* mon, int pct) {
 }
 
 bool SetMonitorContrastPct(MonitorInfo* mon, int pct) {
-    if (!mon || !mon->supportsContrast || !mon->handle || mon->backend != MonitorBackend::DdcCi) {
+    if (!mon || !mon->supportsContrast || !mon->hasHandle || mon->backend != MonitorBackend::DdcCi) {
         return false;
     }
     pct = ClampInt(pct, 0, 100);
