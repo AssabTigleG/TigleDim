@@ -7,3 +7,4 @@
 7. Never use floating-point math in `SetDeviceGammaRamp` calculations under `/NODEFAULTLIB`; use integer fixed-point scaling.
 8. Never poll `GetLocalTime` on a 60-second timer for hourly schedules; schedule `SetTimer` for the exact milliseconds until the next `:00` hour.
 9. Never duplicate tray-command state logic inside `flyout.cpp`; forward clicks via `SendMessageW(hwndOwner, WM_COMMAND, ...)`.
+10. Never validate `dxva2.dll` `PHYSICAL_MONITOR` handles with `!handle` or `handle == nullptr`; track an explicit `bool hasHandle` flag.
