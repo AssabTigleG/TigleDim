@@ -110,8 +110,11 @@ BOOL CALLBACK MonitorEnumProc(HMONITOR hMonitor, HDC, LPRECT, LPARAM dwData) {
 
             if (hasB) {
                 info.supportsBrightness = true;
+                info.hwMinBrightness = minB;
+                info.hwMaxBrightness = maxB;
                 info.minBrightness = minB;
                 info.maxBrightness = maxB;
+                info.rawBrightness = curB;
                 info.brightness = ToPercent(curB, minB, maxB);
             }
             if (hasC) {
@@ -170,9 +173,12 @@ void TryAddInternalLcd(MonitorList* list) {
         }
         DetectWarmth(&info);
         info.supportsBrightness = true;
+        info.hwMinBrightness = 0;
+        info.hwMaxBrightness = 100;
         info.minBrightness = 0;
         info.maxBrightness = 100;
-        info.brightness = ClampInt(static_cast<int>(curLevel), 0, 100);
+        info.rawBrightness = static_cast<DWORD>(ClampInt(static_cast<int>(curLevel), 0, 100));
+        info.brightness = static_cast<int>(info.rawBrightness);
         info.supportsContrast = false;
         return;
     }
@@ -212,19 +218,27 @@ bool SetMonitorBrightnessPct(MonitorInfo* mon, int pct) {
 
     if (mon->backend == MonitorBackend::DdcCi) {
         DWORD raw = FromPercent(pct, mon->minBrightness, mon->maxBrightness);
-        if (SetMonitorBrightness(mon->handle, raw)) {
+        BOOL ok = SetMonitorBrightness(mon->handle, raw);
+        if (!ok) {
+            Sleep(20);
+            ok = SetMonitorBrightness(mon->handle, raw);
+        }
+        if (ok) {
+            mon->rawBrightness = raw;
             mon->brightness = pct;
             return true;
         }
         return false;
     }
 
+    DWORD raw = FromPercent(pct, mon->minBrightness, mon->maxBrightness);
     DisplayBrightness db = {};
     db.ucDisplayPolicy = 0x03; // Apply to both AC and DC
-    db.ucACBrightness = static_cast<UCHAR>(pct);
-    db.ucDCBrightness = static_cast<UCHAR>(pct);
+    db.ucACBrightness = static_cast<UCHAR>(raw);
+    db.ucDCBrightness = static_cast<UCHAR>(raw);
     DWORD bytesReturned = 0;
     if (DeviceIoControl(mon->handle, kIoctlSetDisplayBrightness, &db, sizeof(db), nullptr, 0, &bytesReturned, nullptr)) {
+        mon->rawBrightness = raw;
         mon->brightness = pct;
         return true;
     }
@@ -237,7 +251,12 @@ bool SetMonitorContrastPct(MonitorInfo* mon, int pct) {
     }
     pct = ClampInt(pct, 0, 100);
     DWORD raw = FromPercent(pct, mon->minContrast, mon->maxContrast);
-    if (SetMonitorContrast(mon->handle, raw)) {
+    BOOL ok = SetMonitorContrast(mon->handle, raw);
+    if (!ok) {
+        Sleep(20);
+        ok = SetMonitorContrast(mon->handle, raw);
+    }
+    if (ok) {
         mon->contrast = pct;
         return true;
     }
@@ -281,6 +300,25 @@ void ResetAllWarmth(MonitorList* list) {
         if (list->items[i].supportsWarmth && list->items[i].warmth > 0) {
             SetMonitorWarmthPct(&list->items[i], 0);
         }
+    }
+}
+
+void ApplyMonitorBrightnessBounds(MonitorList* list, const int* minPct, const int* maxPct, int count) {
+    if (!list || !minPct || !maxPct) return;
+    int n = (list->count < count) ? list->count : count;
+    for (int i = 0; i < n; ++i) {
+        MonitorInfo& m = list->items[i];
+        if (!m.supportsBrightness || m.hwMaxBrightness <= m.hwMinBrightness) continue;
+
+        int lo = ClampInt(minPct[i], 0, 95);
+        int hi = ClampInt(maxPct[i], lo + 5, 100);
+        DWORD span = m.hwMaxBrightness - m.hwMinBrightness;
+        m.minBrightness = m.hwMinBrightness + static_cast<DWORD>((static_cast<unsigned long long>(lo) * span + 50) / 100);
+        m.maxBrightness = m.hwMinBrightness + static_cast<DWORD>((static_cast<unsigned long long>(hi) * span + 50) / 100);
+        if (m.maxBrightness <= m.minBrightness) {
+            m.maxBrightness = m.minBrightness + 1;
+        }
+        m.brightness = ToPercent(m.rawBrightness, m.minBrightness, m.maxBrightness);
     }
 }
 

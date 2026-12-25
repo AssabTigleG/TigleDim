@@ -122,7 +122,8 @@ static HMENU BuildStepSubmenu(UINT baseId, int currentStep) {
 }
 
 void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast, bool showWarmth, bool linkBoth,
-                  bool autoSchedule, bool pause1h, bool pauseSunrise, int brightStep, int contrastStep) {
+                  bool autoSchedule, bool pause1h, bool pauseSunrise, int brightStep, int contrastStep,
+                  const PresetProfile* presets, int presetCount) {
     POINT pt;
     GetCursorPos(&pt);
     SetForegroundWindow(hwnd);
@@ -131,6 +132,15 @@ void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast, bool showWarmth, b
     if (!hMenu) return;
 
     AppendMenuW(hMenu, MF_STRING, ID_TRAY_SHOW_FLYOUT, L"Open Brightness Sliders");
+    if (presets && presetCount > 0) {
+        HMENU hPresets = CreatePopupMenu();
+        if (hPresets) {
+            for (int i = 0; i < presetCount && i < kMaxPresets; ++i) {
+                AppendMenuW(hPresets, MF_STRING, ID_TRAY_PRESET_BASE + static_cast<UINT>(i), presets[i].name);
+            }
+            AppendMenuW(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hPresets), L"Presets");
+        }
+    }
     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(hMenu, MF_STRING | (autoSchedule ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_AUTO_SCHEDULE, L"Auto Schedule (Hourly)");
     AppendMenuW(hMenu, MF_STRING | (pause1h ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_WARMTH_PAUSE_1H, L"Disable Warmth for 1 Hour");

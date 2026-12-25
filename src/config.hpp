@@ -1,60 +1,77 @@
 #pragma once
 #include <windows.h>
+#include "monitors.hpp"
 
 namespace TigleDim {
 
+constexpr int kMaxPresets = 8;
+
+struct PresetProfile {
+    wchar_t name[32];
+    int brightness; // -1 = unchanged (set by LoadConfig)
+    int contrast;
+    int warmth;
+};
+
 struct AppConfig {
-    UINT upModifiers = MOD_CONTROL | MOD_ALT;
-    UINT upVk = VK_UP;
-    wchar_t upLabel[64] = L"Ctrl + Alt + Up";
+    UINT upModifiers;
+    UINT upVk;
+    wchar_t upLabel[64];
 
-    UINT downModifiers = MOD_CONTROL | MOD_ALT;
-    UINT downVk = VK_DOWN;
-    wchar_t downLabel[64] = L"Ctrl + Alt + Down";
+    UINT downModifiers;
+    UINT downVk;
+    wchar_t downLabel[64];
 
-    UINT contrastUpModifiers = MOD_CONTROL | MOD_ALT;
-    UINT contrastUpVk = VK_RIGHT;
-    wchar_t contrastUpLabel[64] = L"Ctrl + Alt + Right";
+    UINT contrastUpModifiers;
+    UINT contrastUpVk;
+    wchar_t contrastUpLabel[64];
 
-    UINT contrastDownModifiers = MOD_CONTROL | MOD_ALT;
-    UINT contrastDownVk = VK_LEFT;
-    wchar_t contrastDownLabel[64] = L"Ctrl + Alt + Left";
+    UINT contrastDownModifiers;
+    UINT contrastDownVk;
+    wchar_t contrastDownLabel[64];
 
-    UINT bothUpModifiers = MOD_CONTROL | MOD_SHIFT | MOD_ALT;
-    UINT bothUpVk = VK_UP;
-    wchar_t bothUpLabel[64] = L"Ctrl + Shift + Alt + Up";
+    UINT bothUpModifiers;
+    UINT bothUpVk;
+    wchar_t bothUpLabel[64];
 
-    UINT bothDownModifiers = MOD_CONTROL | MOD_SHIFT | MOD_ALT;
-    UINT bothDownVk = VK_DOWN;
-    wchar_t bothDownLabel[64] = L"Ctrl + Shift + Alt + Down";
+    UINT bothDownModifiers;
+    UINT bothDownVk;
+    wchar_t bothDownLabel[64];
 
-    UINT warmthUpModifiers = MOD_CONTROL | MOD_ALT;
-    UINT warmthUpVk = VK_PRIOR;
-    wchar_t warmthUpLabel[64] = L"Ctrl + Alt + PageUp";
+    UINT warmthUpModifiers;
+    UINT warmthUpVk;
+    wchar_t warmthUpLabel[64];
 
-    UINT warmthDownModifiers = MOD_CONTROL | MOD_ALT;
-    UINT warmthDownVk = VK_NEXT;
-    wchar_t warmthDownLabel[64] = L"Ctrl + Alt + PageDown";
+    UINT warmthDownModifiers;
+    UINT warmthDownVk;
+    wchar_t warmthDownLabel[64];
 
-    int stepPercent = 10;
-    int contrastStepPercent = 10;
-    int warmthStepPercent = 10;
-    bool syncAll = false;
-    bool showContrast = true;
-    bool showWarmth = true;
-    bool linkBoth = false;
+    int stepPercent;
+    int contrastStepPercent;
+    int warmthStepPercent;
+    bool syncAll;
+    bool showContrast;
+    bool showWarmth;
+    bool linkBoth;
 
-    bool autoSchedule = false;
-    bool useSeasonalSun = true;
-    int dayStartHour = 7;
-    int sunsetHour = 17;
-    int nightStartHour = 19;
-    int dayBrightness = 70;
-    int dayContrast = 50;
-    int dayWarmth = 0;
-    int nightBrightness = 25;
-    int nightContrast = 30;
-    int nightWarmth = 90;
+    bool autoSchedule;
+    bool useSeasonalSun;
+    int latitude;
+    int dayStartHour;
+    int sunsetHour;
+    int nightStartHour;
+    int dayBrightness;
+    int dayContrast;
+    int dayWarmth;
+    int nightBrightness;
+    int nightContrast;
+    int nightWarmth;
+
+    int minBrightness[kMaxMonitors];
+    int maxBrightness[kMaxMonitors];
+
+    PresetProfile presets[kMaxPresets];
+    int presetCount;
 };
 
 void LoadConfig(AppConfig* cfg);

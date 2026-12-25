@@ -98,13 +98,130 @@ static bool GetIniPath(wchar_t* outPath, size_t outCount) {
     return true;
 }
 
+static void SetDefaultPresets(AppConfig* cfg) {
+    struct Def { const wchar_t* n; int b; int c; int w; };
+    static const Def kDefaults[] = {
+        { L"Coding",  70, 50,  0 },
+        { L"Movie",   50, 60, 20 },
+        { L"Reading", 45, 40, 50 },
+        { L"Night",   20, 30, 85 }
+    };
+    cfg->presetCount = 4;
+    for (int i = 0; i < 4; ++i) {
+        StrCopy(cfg->presets[i].name, _countof(cfg->presets[i].name), kDefaults[i].n);
+        cfg->presets[i].brightness = kDefaults[i].b;
+        cfg->presets[i].contrast = kDefaults[i].c;
+        cfg->presets[i].warmth = kDefaults[i].w;
+    }
+}
+
+static void LoadPresetsFromIni(AppConfig* cfg, const wchar_t* iniPath) {
+    SetDefaultPresets(cfg);
+    if (!iniPath) return;
+
+    wchar_t listBuf[256] = {};
+    GetPrivateProfileStringW(L"TigleDim", L"Presets", L"", listBuf, _countof(listBuf), iniPath);
+    TrimWhitespace(listBuf);
+
+    if (listBuf[0] != L'\0') {
+        cfg->presetCount = 0;
+        wchar_t* p = listBuf;
+        while (*p != L'\0' && cfg->presetCount < kMaxPresets) {
+            wchar_t* sep = p;
+            while (*sep != L'\0' && *sep != L',') ++sep;
+            bool hasMore = (*sep == L',');
+            *sep = L'\0';
+            TrimWhitespace(p);
+            if (*p != L'\0') {
+                PresetProfile& pr = cfg->presets[cfg->presetCount++];
+                pr = PresetProfile{};
+                pr.brightness = -1;
+                pr.contrast = -1;
+                pr.warmth = -1;
+                StrCopy(pr.name, _countof(pr.name), p);
+            }
+            p = hasMore ? (sep + 1) : sep;
+        }
+    }
+
+    for (int i = 0; i < cfg->presetCount; ++i) {
+        PresetProfile& pr = cfg->presets[i];
+        wchar_t sec[64] = {};
+        wsprintfW(sec, L"Preset.%s", pr.name);
+        int b = static_cast<int>(GetPrivateProfileIntW(sec, L"Brightness", pr.brightness, iniPath));
+        int c = static_cast<int>(GetPrivateProfileIntW(sec, L"Contrast", pr.contrast, iniPath));
+        int w = static_cast<int>(GetPrivateProfileIntW(sec, L"Warmth", pr.warmth, iniPath));
+        pr.brightness = (b >= 0) ? ClampInt(b, 0, 100) : -1;
+        pr.contrast   = (c >= 0) ? ClampInt(c, 0, 100) : -1;
+        pr.warmth     = (w >= 0) ? ClampInt(w, 0, 100) : -1;
+    }
+}
+
+static void InitConfigDefaults(AppConfig* cfg) {
+    SecureZeroMemory(cfg, sizeof(*cfg));
+    cfg->upModifiers = MOD_CONTROL | MOD_ALT;
+    cfg->upVk = VK_UP;
+    StrCopy(cfg->upLabel, _countof(cfg->upLabel), L"Ctrl + Alt + Up");
+
+    cfg->downModifiers = MOD_CONTROL | MOD_ALT;
+    cfg->downVk = VK_DOWN;
+    StrCopy(cfg->downLabel, _countof(cfg->downLabel), L"Ctrl + Alt + Down");
+
+    cfg->contrastUpModifiers = MOD_CONTROL | MOD_ALT;
+    cfg->contrastUpVk = VK_RIGHT;
+    StrCopy(cfg->contrastUpLabel, _countof(cfg->contrastUpLabel), L"Ctrl + Alt + Right");
+
+    cfg->contrastDownModifiers = MOD_CONTROL | MOD_ALT;
+    cfg->contrastDownVk = VK_LEFT;
+    StrCopy(cfg->contrastDownLabel, _countof(cfg->contrastDownLabel), L"Ctrl + Alt + Left");
+
+    cfg->bothUpModifiers = MOD_CONTROL | MOD_SHIFT | MOD_ALT;
+    cfg->bothUpVk = VK_UP;
+    StrCopy(cfg->bothUpLabel, _countof(cfg->bothUpLabel), L"Ctrl + Shift + Alt + Up");
+
+    cfg->bothDownModifiers = MOD_CONTROL | MOD_SHIFT | MOD_ALT;
+    cfg->bothDownVk = VK_DOWN;
+    StrCopy(cfg->bothDownLabel, _countof(cfg->bothDownLabel), L"Ctrl + Shift + Alt + Down");
+
+    cfg->warmthUpModifiers = MOD_CONTROL | MOD_ALT;
+    cfg->warmthUpVk = VK_PRIOR;
+    StrCopy(cfg->warmthUpLabel, _countof(cfg->warmthUpLabel), L"Ctrl + Alt + PageUp");
+
+    cfg->warmthDownModifiers = MOD_CONTROL | MOD_ALT;
+    cfg->warmthDownVk = VK_NEXT;
+    StrCopy(cfg->warmthDownLabel, _countof(cfg->warmthDownLabel), L"Ctrl + Alt + PageDown");
+
+    cfg->stepPercent = 10;
+    cfg->contrastStepPercent = 10;
+    cfg->warmthStepPercent = 10;
+    cfg->showContrast = true;
+    cfg->showWarmth = true;
+    cfg->useSeasonalSun = true;
+    cfg->latitude = 34;
+    cfg->dayStartHour = 7;
+    cfg->sunsetHour = 17;
+    cfg->nightStartHour = 19;
+    cfg->dayBrightness = 70;
+    cfg->dayContrast = 50;
+    cfg->nightBrightness = 25;
+    cfg->nightContrast = 30;
+    cfg->nightWarmth = 90;
+
+    for (int i = 0; i < kMaxMonitors; ++i) {
+        cfg->minBrightness[i] = 0;
+        cfg->maxBrightness[i] = 100;
+    }
+    SetDefaultPresets(cfg);
+}
+
 void LoadConfig(AppConfig* cfg) {
     if (!cfg) return;
-    *cfg = AppConfig{};
+    InitConfigDefaults(cfg);
 
     wchar_t iniPath[MAX_PATH] = {};
-    if (!GetIniPath(iniPath, MAX_PATH)) return;
-    if (GetFileAttributesW(iniPath) == INVALID_FILE_ATTRIBUTES) return;
+    if (!GetIniPath(iniPath, MAX_PATH) || GetFileAttributesW(iniPath) == INVALID_FILE_ATTRIBUTES) {
+        return;
+    }
 
     wchar_t buf[64] = {};
     UINT mods = 0, vk = 0;
@@ -178,6 +295,7 @@ void LoadConfig(AppConfig* cfg) {
 
     cfg->autoSchedule = (GetPrivateProfileIntW(L"TigleDim", L"AutoSchedule", 0, iniPath) != 0);
     cfg->useSeasonalSun = (GetPrivateProfileIntW(L"TigleDim", L"AutoSun", 1, iniPath) != 0);
+    cfg->latitude = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"Latitude", 34, iniPath)), -65, 65);
     cfg->dayStartHour = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"DayStartHour", 7, iniPath)), 0, 23);
     cfg->sunsetHour = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"SunsetHour", 17, iniPath)), 0, 23);
     cfg->nightStartHour = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"NightStartHour", 19, iniPath)), 0, 23);
@@ -187,6 +305,19 @@ void LoadConfig(AppConfig* cfg) {
     cfg->nightBrightness = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"NightBrightness", 25, iniPath)), 0, 100);
     cfg->nightContrast = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"NightContrast", 30, iniPath)), 0, 100);
     cfg->nightWarmth = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"NightWarmth", 90, iniPath)), 0, 100);
+
+    for (int i = 0; i < kMaxMonitors; ++i) {
+        wchar_t keyMin[32] = {};
+        wchar_t keyMax[32] = {};
+        wsprintfW(keyMin, L"MinBrightness%d", i);
+        wsprintfW(keyMax, L"MaxBrightness%d", i);
+        int lo = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", keyMin, 0, iniPath)), 0, 95);
+        int hi = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", keyMax, 100, iniPath)), lo + 5, 100);
+        cfg->minBrightness[i] = lo;
+        cfg->maxBrightness[i] = hi;
+    }
+
+    LoadPresetsFromIni(cfg, iniPath);
 }
 
 bool SaveConfigBool(const wchar_t* key, bool value) {
