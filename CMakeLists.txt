@@ -29,7 +29,7 @@ target_link_libraries(TigleDim PRIVATE
 
 if(MSVC)
     set_source_files_properties(src/crt_stubs.cpp PROPERTIES COMPILE_FLAGS "/GL-")
-    target_compile_options(TigleDim PRIVATE /O1 /Oi /GS- /GR- /GL /Gy /W4 /permissive- /utf-8)
+    target_compile_options(TigleDim PRIVATE /O1 /Oi /GS- /Gs65536 /GR- /GL /Gy /W4 /permissive- /utf-8)
     set_target_properties(TigleDim PROPERTIES
         LINK_FLAGS "/SUBSYSTEM:WINDOWS /NODEFAULTLIB /ENTRY:wWinMainCRTStartup /LTCG /OPT:REF /OPT:ICF"
     )

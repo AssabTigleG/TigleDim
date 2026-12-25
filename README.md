@@ -11,8 +11,9 @@ Ultra-lightweight, zero-CRT native Win32/C++20 multi-monitor brightness and cont
   - `Ctrl + Alt + Right` / `Left`: Step contrast
   - `Ctrl + Alt + PageUp` / `PageDown`: Step warmth
   - `Ctrl + Shift + Alt + Up` / `Down`: Step both brightness and contrast simultaneously
-- **Tray Controls**: Right-click for *Auto Schedule (Hourly)*, *Disable Warmth for 1 Hour*, *Disable Warmth Until Sunrise*, *Sync All Monitors*, *Link Brightness & Contrast*, *Show Contrast*, *Show Warmth*, *Reset Warmth (6500K)*, *Brightness Step* / *Contrast Step* (`5% / 10% / 15% / 20%`), *Start with Windows*, and *Reload Config*.
-- **Hourly Auto Schedule**: Wakes once per hour at `:00` (and on wake) using a 12-month seasonal sunrise/sunset table (`AutoSun=1`, e.g. `17:00` -> `19:00` in winter, `19:00` -> `21:00` in summer) or manual `DayStartHour`/`SunsetHour`/`NightStartHour` overrides.
+- **Tray Controls**: Right-click for *Presets* (*Coding*, *Movie*, *Reading*, *Night* or custom `[Preset.<Name>]`), *Auto Schedule (Hourly)*, *Disable Warmth for 1 Hour*, *Disable Warmth Until Sunrise*, *Sync All Monitors*, *Link Brightness & Contrast*, *Show Contrast*, *Show Warmth*, *Reset Warmth (6500K)*, *Brightness Step* / *Contrast Step* (`5% / 10% / 15% / 20%`), *Start with Windows*, and *Reload Config*.
+- **Hourly Auto Schedule & Smooth Fade**: Wakes once per hour at `:00` (and on wake) using pure-integer latitude solar calculation (`AutoSun=1`, `Latitude=34`) or manual overrides, fading smoothly over 10 seconds across transitions.
+- **Per-Monitor Range Clamping & DDC/CI Retry**: Map `0%–100%` to comfortable hardware bounds (`MinBrightness0`, `MaxBrightness0`, etc.) with automatic I2C busy retry.
 - **CLI Support**:
   - `TigleDim.exe /get` — list controllable displays, brightness, contrast, and warmth
   - `TigleDim.exe /set [index] <0-100>` — set brightness
@@ -21,6 +22,7 @@ Ultra-lightweight, zero-CRT native Win32/C++20 multi-monitor brightness and cont
   - `TigleDim.exe /delta <+/-N>` — step brightness across all displays
   - `TigleDim.exe /contrast-delta <+/-N>` — step contrast across all displays
   - `TigleDim.exe /warmth-delta <+/-N>` — step warmth across all displays
+  - `TigleDim.exe /preset <name>` — apply a preset profile (`Coding`, `Movie`, `Reading`, `Night`, or custom)
 - **Minimal Footprint**: ~29 KB standalone executable, zero CRT DLL dependencies (`/NODEFAULTLIB`), ~1.4 MB private memory, and 0% idle CPU.
 
 ## Configuration (`TigleDim.ini`)
@@ -43,6 +45,7 @@ ShowContrast=1
 ShowWarmth=1
 AutoSchedule=0
 AutoSun=1
+Latitude=34
 DayStartHour=7
 SunsetHour=17
 NightStartHour=19
@@ -52,6 +55,14 @@ DayWarmth=0
 NightBrightness=25
 NightContrast=30
 NightWarmth=90
+MinBrightness0=0
+MaxBrightness0=100
+Presets=Coding,Movie,Reading,Night
+
+[Preset.Coding]
+Brightness=70
+Contrast=50
+Warmth=0
 ```
 
 ## Build

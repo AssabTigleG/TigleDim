@@ -1,5 +1,6 @@
 #pragma once
 #include <windows.h>
+#include "config.hpp"
 
 namespace TigleDim {
 
@@ -28,10 +29,13 @@ constexpr UINT ID_TRAY_CSTEP_10 = 1112;
 constexpr UINT ID_TRAY_CSTEP_15 = 1113;
 constexpr UINT ID_TRAY_CSTEP_20 = 1114;
 
+constexpr UINT ID_TRAY_PRESET_BASE = 1200;
+
 bool AddTrayIcon(HWND hwnd);
 void RemoveTrayIcon(HWND hwnd);
 void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast, bool showWarmth, bool linkBoth,
-                  bool autoSchedule, bool pause1h, bool pauseSunrise, int brightStep, int contrastStep);
+                  bool autoSchedule, bool pause1h, bool pauseSunrise, int brightStep, int contrastStep,
+                  const PresetProfile* presets, int presetCount);
 bool IsStartupEnabled();
 bool ToggleStartup();
 void EnsureDefaultStartup();

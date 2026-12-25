@@ -18,9 +18,12 @@ struct MonitorInfo {
     wchar_t deviceName[32] = {};
 
     bool supportsBrightness = false;
-    int brightness = 0;       // 0..100
+    int brightness = 0;       // 0..100 (mapped to [minBrightness, maxBrightness])
+    DWORD hwMinBrightness = 0;
+    DWORD hwMaxBrightness = 100;
     DWORD minBrightness = 0;
     DWORD maxBrightness = 100;
+    DWORD rawBrightness = 0;
 
     bool supportsContrast = false;
     int contrast = 0;         // 0..100
@@ -60,5 +63,8 @@ bool SetMonitorWarmthPct(MonitorInfo* mon, int pct);
 
 // Resets warmth to 0% (neutral 6500K) on all monitors with warmth > 0.
 void ResetAllWarmth(MonitorList* list);
+
+// Applies per-monitor min/max brightness percentage clamping onto hardware bounds.
+void ApplyMonitorBrightnessBounds(MonitorList* list, const int* minPct, const int* maxPct, int count);
 
 } // namespace TigleDim
