@@ -18,6 +18,10 @@ constexpr UINT ID_TRAY_RESET_WARMTH = 1010;
 constexpr UINT ID_TRAY_AUTO_SCHEDULE = 1011;
 constexpr UINT ID_TRAY_WARMTH_PAUSE_1H = 1012;
 constexpr UINT ID_TRAY_WARMTH_PAUSE_SUNRISE = 1013;
+constexpr UINT ID_TRAY_SET_LOCATION = 1014;
+constexpr UINT ID_TRAY_AUTO_BRIGHTNESS = 1015;
+constexpr UINT ID_TRAY_AUTO_CONTRAST = 1016;
+constexpr UINT ID_TRAY_AUTO_WARMTH = 1017;
 
 constexpr UINT ID_TRAY_BSTEP_5  = 1101;
 constexpr UINT ID_TRAY_BSTEP_10 = 1102;
@@ -34,8 +38,9 @@ constexpr UINT ID_TRAY_PRESET_BASE = 1200;
 bool AddTrayIcon(HWND hwnd);
 void RemoveTrayIcon(HWND hwnd);
 void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast, bool showWarmth, bool linkBoth,
-                  bool autoSchedule, bool pause1h, bool pauseSunrise, int brightStep, int contrastStep,
-                  const PresetProfile* presets, int presetCount);
+                  bool autoSchedule, bool autoBrightness, bool autoContrast, bool autoWarmth,
+                  bool pause1h, bool pauseSunrise, int brightStep, int contrastStep,
+                  const PresetProfile* presets, int presetCount, const wchar_t* locationName);
 bool IsStartupEnabled();
 bool ToggleStartup();
 void EnsureDefaultStartup();

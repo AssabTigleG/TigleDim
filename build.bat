@@ -34,7 +34,7 @@ if %ERRORLEVEL% neq 0 (
 )
 
 cl.exe /nologo /O1 /Oi /GS- /Gs65536 /GR- /GL /Gy /W4 /permissive- /utf-8 /std:c++20 /DUNICODE /D_UNICODE ^
-    src\main.cpp src\monitors.cpp src\flyout.cpp src\config.cpp src\tray.cpp ^
+    src\main.cpp src\monitors.cpp src\flyout.cpp src\config.cpp src\tray.cpp src\location.cpp ^
     crt_stubs.obj bin\resource.res ^
     /link /SUBSYSTEM:WINDOWS /NODEFAULTLIB /ENTRY:wWinMainCRTStartup /LTCG /OPT:REF /OPT:ICF /OUT:bin\TigleDim.exe ^
     kernel32.lib user32.lib gdi32.lib dxva2.lib shell32.lib advapi32.lib

@@ -196,8 +196,15 @@ static void InitConfigDefaults(AppConfig* cfg) {
     cfg->warmthStepPercent = 10;
     cfg->showContrast = true;
     cfg->showWarmth = true;
+    cfg->autoBrightness = true;
+    cfg->autoContrast = true;
+    cfg->autoWarmth = true;
+    cfg->autoIntervalMin = 30;
+    cfg->fadeSeconds = 30;
     cfg->useSeasonalSun = true;
-    cfg->latitude = 34;
+    cfg->latitudeX100 = 3400;
+    cfg->longitudeX100 = 7200;
+    cfg->locationName[0] = L'\0';
     cfg->dayStartHour = 7;
     cfg->sunsetHour = 17;
     cfg->nightStartHour = 19;
@@ -294,8 +301,23 @@ void LoadConfig(AppConfig* cfg) {
     cfg->linkBoth = (GetPrivateProfileIntW(L"TigleDim", L"LinkBoth", 0, iniPath) != 0);
 
     cfg->autoSchedule = (GetPrivateProfileIntW(L"TigleDim", L"AutoSchedule", 0, iniPath) != 0);
+    cfg->autoBrightness = (GetPrivateProfileIntW(L"TigleDim", L"AutoBrightness", 1, iniPath) != 0);
+    cfg->autoContrast = (GetPrivateProfileIntW(L"TigleDim", L"AutoContrast", 1, iniPath) != 0);
+    cfg->autoWarmth = (GetPrivateProfileIntW(L"TigleDim", L"AutoWarmth", 1, iniPath) != 0);
+    cfg->autoIntervalMin = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"AutoIntervalMin", 30, iniPath)), 1, 60);
+    cfg->fadeSeconds = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"FadeSeconds", 30, iniPath)), 0, 120);
     cfg->useSeasonalSun = (GetPrivateProfileIntW(L"TigleDim", L"AutoSun", 1, iniPath) != 0);
-    cfg->latitude = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"Latitude", 34, iniPath)), -65, 65);
+    GetPrivateProfileStringW(L"TigleDim", L"Latitude", L"34", buf, _countof(buf), iniPath);
+    int parsedCoord = 0;
+    if (ParseCoordX100(buf, &parsedCoord)) {
+        cfg->latitudeX100 = ClampInt(parsedCoord, -6500, 6500);
+    }
+    GetPrivateProfileStringW(L"TigleDim", L"Longitude", L"72", buf, _countof(buf), iniPath);
+    if (ParseCoordX100(buf, &parsedCoord)) {
+        cfg->longitudeX100 = ClampInt(parsedCoord, -18000, 18000);
+    }
+    GetPrivateProfileStringW(L"TigleDim", L"LocationName", L"", cfg->locationName, _countof(cfg->locationName), iniPath);
+    TrimWhitespace(cfg->locationName);
     cfg->dayStartHour = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"DayStartHour", 7, iniPath)), 0, 23);
     cfg->sunsetHour = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"SunsetHour", 17, iniPath)), 0, 23);
     cfg->nightStartHour = ClampInt(static_cast<int>(GetPrivateProfileIntW(L"TigleDim", L"NightStartHour", 19, iniPath)), 0, 23);
@@ -334,6 +356,19 @@ bool SaveConfigInt(const wchar_t* key, int value) {
     wchar_t buf[16] = {};
     wsprintfW(buf, L"%d", value);
     return WritePrivateProfileStringW(L"TigleDim", key, buf, iniPath) == TRUE;
+}
+
+bool SaveConfigString(const wchar_t* key, const wchar_t* value) {
+    if (!key) return false;
+    wchar_t iniPath[MAX_PATH] = {};
+    if (!GetIniPath(iniPath, MAX_PATH)) return false;
+    return WritePrivateProfileStringW(L"TigleDim", key, value ? value : L"", iniPath) == TRUE;
+}
+
+bool SaveConfigCoordX100(const wchar_t* key, int valX100) {
+    wchar_t buf[24] = {};
+    FormatCoordX100(valX100, buf, _countof(buf));
+    return SaveConfigString(key, buf);
 }
 
 } // namespace TigleDim

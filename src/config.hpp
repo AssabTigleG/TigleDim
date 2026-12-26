@@ -55,8 +55,15 @@ struct AppConfig {
     bool linkBoth;
 
     bool autoSchedule;
+    bool autoBrightness;
+    bool autoContrast;
+    bool autoWarmth;
+    int autoIntervalMin;
+    int fadeSeconds;
     bool useSeasonalSun;
-    int latitude;
+    int latitudeX100;
+    int longitudeX100;
+    wchar_t locationName[64];
     int dayStartHour;
     int sunsetHour;
     int nightStartHour;
@@ -77,5 +84,7 @@ struct AppConfig {
 void LoadConfig(AppConfig* cfg);
 bool SaveConfigBool(const wchar_t* key, bool value);
 bool SaveConfigInt(const wchar_t* key, int value);
+bool SaveConfigString(const wchar_t* key, const wchar_t* value);
+bool SaveConfigCoordX100(const wchar_t* key, int valX100);
 
 } // namespace TigleDim

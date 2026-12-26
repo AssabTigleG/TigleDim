@@ -1,4 +1,5 @@
 #include "flyout.hpp"
+#include "location.hpp"
 #include "strutil.hpp"
 #include "tray.hpp"
 
@@ -39,6 +40,7 @@ struct FlyoutState {
     RECT syncRect = {};
     RECT pauseRect = {};
     RECT resetRect = {};
+    RECT locRect = {};
     SliderHit sliders[MAX_SLIDERS] = {};
     int sliderCount = 0;
 
@@ -125,12 +127,15 @@ void ComputeLayout(HWND hwnd, FlyoutState* st, int* outW, int* outH) {
 
     int footerTop = y + Scale(st, 2);
     int footerBot = footerTop + Scale(st, 24);
-    int halfW = (width - 2 * pad - Scale(st, 8)) / 2;
-    st->pauseRect = { pad, footerTop, pad + halfW, footerBot };
-    st->resetRect = { width - pad - halfW, footerTop, width - pad, footerBot };
+    int btnGap = Scale(st, 6);
+    int thirdW = (width - 2 * pad - 2 * btnGap) / 3;
+    st->pauseRect = { pad, footerTop, pad + thirdW, footerBot };
+    st->resetRect = { st->pauseRect.right + btnGap, footerTop, st->pauseRect.right + btnGap + thirdW, footerBot };
+    st->locRect   = { st->resetRect.right + btnGap, footerTop, width - pad, footerBot };
 
+    int sunInfoH = (st->config && st->config->useSeasonalSun) ? Scale(st, 20) : 0;
     *outW = width;
-    *outH = footerBot + Scale(st, 12);
+    *outH = footerBot + sunInfoH + Scale(st, 10);
 }
 
 void FlushDirtyMonitors(HWND hwnd, FlyoutState* st) {
@@ -233,7 +238,8 @@ void DrawPill(HDC hdc, const RECT& rc, const wchar_t* label, bool active,
 
     SetTextColor(hdc, active ? RGB(255, 255, 255) : textCol);
     RECT textRc = rc;
-    DrawTextW(hdc, label, -1, &textRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    InflateRect(&textRc, -4, 0);
+    DrawTextW(hdc, label, -1, &textRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 }
 
 void DrawFlyout(HWND hwnd, HDC hdc, const FlyoutState* st) {
@@ -355,11 +361,34 @@ void DrawFlyout(HWND hwnd, HDC hdc, const FlyoutState* st) {
         }
     }
 
-    // Footer buttons: Pause 1h | Reset 6500K
+    // Footer buttons: Pause 1h | Reset 6500K | City (or Location)
     SelectObject(hdcBack, hFontText);
     bool isPaused1h = (st->warmthPauseMode && *st->warmthPauseMode == 1);
+    wchar_t shortLoc[32] = L"Location";
+    if (st->config && st->config->locationName[0] != L'\0') {
+        StrCopy(shortLoc, _countof(shortLoc), st->config->locationName);
+        for (wchar_t* p = shortLoc; *p != L'\0'; ++p) {
+            if (*p == L',') {
+                *p = L'\0';
+                break;
+            }
+        }
+    }
     DrawPill(hdcBack, st->pauseRect, L"Pause 1h", isPaused1h, accentCol, pillBg, textCol, pillR);
     DrawPill(hdcBack, st->resetRect, L"Reset 6500K", false, accentCol, pillBg, textCol, pillR);
+    DrawPill(hdcBack, st->locRect, shortLoc, false, accentCol, pillBg, textCol, pillR);
+
+    if (st->config && st->config->useSeasonalSun) {
+        SYSTEMTIME now = {};
+        GetLocalTime(&now);
+        int sr = 0, ss = 0;
+        ComputeSunTimesMinutes(now, st->config->latitudeX100, st->config->longitudeX100, &sr, &ss);
+        wchar_t sunText[64] = {};
+        wsprintfW(sunText, L"Sunrise %02d:%02d   \x2022   Sunset %02d:%02d", sr / 60, sr % 60, ss / 60, ss % 60);
+        SetTextColor(hdcBack, mutedCol);
+        RECT sunRc = { pad, st->pauseRect.bottom + Scale(st, 4), w - pad, h - Scale(st, 6) };
+        DrawTextW(hdcBack, sunText, -1, &sunRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    }
 
     SelectObject(hdcBack, oldFont);
     DeleteObject(hFontTitle);
@@ -424,6 +453,11 @@ LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
             if (PtInRect(&st->resetRect, pt) && st->hwndOwner) {
                 SendMessageW(st->hwndOwner, WM_COMMAND, ID_TRAY_RESET_WARMTH, 0);
                 InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            if (PtInRect(&st->locRect, pt) && st->hwndOwner) {
+                ShowWindow(hwnd, SW_HIDE);
+                SendMessageW(st->hwndOwner, WM_COMMAND, ID_TRAY_SET_LOCATION, 0);
                 return 0;
             }
             for (int i = 0; i < st->sliderCount; ++i) {

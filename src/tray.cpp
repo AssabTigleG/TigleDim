@@ -122,8 +122,9 @@ static HMENU BuildStepSubmenu(UINT baseId, int currentStep) {
 }
 
 void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast, bool showWarmth, bool linkBoth,
-                  bool autoSchedule, bool pause1h, bool pauseSunrise, int brightStep, int contrastStep,
-                  const PresetProfile* presets, int presetCount) {
+                  bool autoSchedule, bool autoBrightness, bool autoContrast, bool autoWarmth,
+                  bool pause1h, bool pauseSunrise, int brightStep, int contrastStep,
+                  const PresetProfile* presets, int presetCount, const wchar_t* locationName) {
     POINT pt;
     GetCursorPos(&pt);
     SetForegroundWindow(hwnd);
@@ -142,7 +143,19 @@ void ShowTrayMenu(HWND hwnd, bool syncAll, bool showContrast, bool showWarmth, b
         }
     }
     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(hMenu, MF_STRING | (autoSchedule ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_AUTO_SCHEDULE, L"Auto Schedule (Hourly)");
+    AppendMenuW(hMenu, MF_STRING | (autoSchedule ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_AUTO_SCHEDULE, L"Auto Schedule");
+    HMENU hAutoCtrl = CreatePopupMenu();
+    if (hAutoCtrl) {
+        AppendMenuW(hAutoCtrl, MF_STRING | (autoBrightness ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_AUTO_BRIGHTNESS, L"Brightness");
+        AppendMenuW(hAutoCtrl, MF_STRING | (autoContrast ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_AUTO_CONTRAST, L"Contrast");
+        AppendMenuW(hAutoCtrl, MF_STRING | (autoWarmth ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_AUTO_WARMTH, L"Warmth");
+        AppendMenuW(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hAutoCtrl), L"Auto Controls");
+    }
+    wchar_t locLabel[96] = L"Set Location...";
+    if (locationName && locationName[0] != L'\0') {
+        wsprintfW(locLabel, L"Set Location (%s)...", locationName);
+    }
+    AppendMenuW(hMenu, MF_STRING, ID_TRAY_SET_LOCATION, locLabel);
     AppendMenuW(hMenu, MF_STRING | (pause1h ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_WARMTH_PAUSE_1H, L"Disable Warmth for 1 Hour");
     AppendMenuW(hMenu, MF_STRING | (pauseSunrise ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_WARMTH_PAUSE_SUNRISE, L"Disable Warmth Until Sunrise");
     AppendMenuW(hMenu, MF_STRING | (syncAll ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_SYNC_ALL, L"Sync All Monitors");

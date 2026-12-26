@@ -11,8 +11,8 @@ Ultra-lightweight, zero-CRT native Win32/C++20 multi-monitor brightness and cont
   - `Ctrl + Alt + Right` / `Left`: Step contrast
   - `Ctrl + Alt + PageUp` / `PageDown`: Step warmth
   - `Ctrl + Shift + Alt + Up` / `Down`: Step both brightness and contrast simultaneously
-- **Tray Controls**: Right-click for *Presets* (*Coding*, *Movie*, *Reading*, *Night* or custom `[Preset.<Name>]`), *Auto Schedule (Hourly)*, *Disable Warmth for 1 Hour*, *Disable Warmth Until Sunrise*, *Sync All Monitors*, *Link Brightness & Contrast*, *Show Contrast*, *Show Warmth*, *Reset Warmth (6500K)*, *Brightness Step* / *Contrast Step* (`5% / 10% / 15% / 20%`), *Start with Windows*, and *Reload Config*.
-- **Hourly Auto Schedule & Smooth Fade**: Wakes once per hour at `:00` (and on wake) using pure-integer latitude solar calculation (`AutoSun=1`, `Latitude=34`) or manual overrides, fading smoothly over 10 seconds across transitions.
+- **Tray Controls**: Right-click for *Presets* (*Coding*, *Movie*, *Reading*, *Night* or custom `[Preset.<Name>]`), *Auto Schedule*, *Auto Controls* (*Brightness*, *Contrast*, *Warmth*), *Set Location...*, *Disable Warmth for 1 Hour*, *Disable Warmth Until Sunrise*, *Sync All Monitors*, *Link Brightness & Contrast*, *Show Contrast*, *Show Warmth*, *Reset Warmth (6500K)*, *Brightness Step* / *Contrast Step* (`5% / 10% / 15% / 20%`), *Start with Windows*, and *Reload Config*.
+- **Location-Based Solar Schedule & Smooth Fade**: Wakes every 30 minutes (`AutoIntervalMin=30`) and on wake using pure-integer latitude/longitude + local timezone solar calculation (`AutoSun=1`, `Latitude`, `Longitude`, optional one-time `WinHTTP` city/postal lookup in *Set Location...*), fading smoothly over 30 seconds (`FadeSeconds=30`) for enabled *Auto Controls*.
 - **Per-Monitor Range Clamping & DDC/CI Retry**: Map `0%–100%` to comfortable hardware bounds (`MinBrightness0`, `MaxBrightness0`, etc.) with automatic I2C busy retry.
 - **CLI Support**:
   - `TigleDim.exe /get` — list controllable displays, brightness, contrast, and warmth
@@ -44,8 +44,15 @@ LinkBoth=0
 ShowContrast=1
 ShowWarmth=1
 AutoSchedule=0
+AutoBrightness=1
+AutoContrast=1
+AutoWarmth=1
+AutoIntervalMin=30
+FadeSeconds=30
 AutoSun=1
-Latitude=34
+Latitude=34.00
+Longitude=72.00
+LocationName=
 DayStartHour=7
 SunsetHour=17
 NightStartHour=19

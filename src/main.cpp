@@ -3,6 +3,7 @@
 
 #include "config.hpp"
 #include "flyout.hpp"
+#include "location.hpp"
 #include "monitors.hpp"
 #include "resource.h"
 #include "strutil.hpp"
@@ -20,7 +21,7 @@ constexpr int HOTKEY_WARMTH_UP_ID = 207;
 constexpr int HOTKEY_WARMTH_DOWN_ID = 208;
 constexpr UINT_PTR SCHEDULE_TIMER_ID = 1;
 constexpr UINT_PTR FADE_TIMER_ID = 2;
-constexpr int kFadeTotalSteps = 40; // 40 * 250 ms = 10 s smooth transition
+constexpr UINT kFadeTickMs = 500; // 2 Hz smooth f.lux-style transition
 constexpr wchar_t MAIN_CLASS[] = L"TigleDimMessageWindowClass";
 
 enum class WarmthPauseMode {
@@ -32,6 +33,7 @@ enum class WarmthPauseMode {
 struct FadeState {
     bool active = false;
     int step = 0;
+    int totalSteps = 60;
     int startB[TigleDim::kMaxMonitors] = {};
     int startC[TigleDim::kMaxMonitors] = {};
     int startW[TigleDim::kMaxMonitors] = {};
@@ -43,7 +45,7 @@ struct FadeState {
 TigleDim::AppConfig g_config;
 TigleDim::MonitorList g_monitors;
 HWND g_hwndFlyout = nullptr;
-int g_lastAppliedHour = -1;
+int g_lastAppliedSlot = -1;
 WarmthPauseMode g_warmthPause = WarmthPauseMode::None;
 FadeState g_fade;
 
@@ -301,40 +303,6 @@ void StepWarmthAll(int delta) {
     }
 }
 
-// Quarter-wave cosine table (0..90 deg) scaled by 10000 for pure-integer solar calculation.
-int CosDeg10000(int deg) {
-    static const short kCos[91] = {
-        10000, 9998, 9994, 9986, 9976, 9962, 9945, 9925, 9903, 9877,
-         9848, 9816, 9781, 9744, 9703, 9659, 9613, 9563, 9511, 9455,
-         9397, 9336, 9272, 9205, 9135, 9063, 8988, 8910, 8829, 8746,
-         8660, 8572, 8480, 8387, 8290, 8192, 8090, 7986, 7880, 7771,
-         7660, 7547, 7431, 7314, 7193, 7071, 6947, 6820, 6691, 6561,
-         6428, 6293, 6157, 6018, 5878, 5736, 5592, 5446, 5299, 5150,
-         5000, 4848, 4695, 4540, 4384, 4226, 4067, 3907, 3746, 3584,
-         3420, 3256, 3090, 2924, 2756, 2588, 2419, 2250, 2079, 1908,
-         1736, 1564, 1392, 1219, 1045,  872,  698,  523,  349,  175, 0
-    };
-    deg %= 360;
-    if (deg < 0) deg += 360;
-    if (deg <= 90) return kCos[deg];
-    if (deg <= 180) return -kCos[180 - deg];
-    if (deg <= 270) return -kCos[deg - 180];
-    return kCos[360 - deg];
-}
-
-int SinDeg10000(int deg) {
-    return CosDeg10000(deg - 90);
-}
-
-int DayOfYear(const SYSTEMTIME& st) {
-    static const int kMonthStart[12] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
-    int m = TigleDim::ClampInt(st.wMonth, 1, 12);
-    int doy = kMonthStart[m - 1] + st.wDay;
-    bool leap = ((st.wYear % 4 == 0 && st.wYear % 100 != 0) || (st.wYear % 400 == 0));
-    if (leap && m > 2) ++doy;
-    return doy;
-}
-
 void GetEffectiveSunHours(const SYSTEMTIME& st, int* outDay, int* outSunset, int* outNight) {
     if (!g_config.useSeasonalSun) {
         *outDay = g_config.dayStartHour;
@@ -343,33 +311,28 @@ void GetEffectiveSunHours(const SYSTEMTIME& st, int* outDay, int* outSunset, int
         return;
     }
 
-    int doy = DayOfYear(st);
-    int phaseDeg = ((doy + 10) * 360) / 365;
-    // tan(declination) ~ -tan(23.44 deg) * cos(phase), scaled by 10000
-    long long tanDecl = -(4336LL * CosDeg10000(phaseDeg)) / 10000LL;
-    int lat = TigleDim::ClampInt(g_config.latitude, -65, 65);
-    long long tanLat = (static_cast<long long>(SinDeg10000(lat)) * 10000LL) / CosDeg10000(lat);
-    int cosOmega = TigleDim::ClampInt(static_cast<int>(-(tanLat * tanDecl) / 10000LL), -9999, 9999);
-
-    int omegaDeg = 90;
-    for (int d = 0; d <= 180; ++d) {
-        if (CosDeg10000(d) <= cosOmega) {
-            omegaDeg = d;
-            break;
-        }
-    }
-
-    int sunrise = TigleDim::ClampInt((720 - 4 * omegaDeg + 30) / 60, 4, 9);
-    int sunset  = TigleDim::ClampInt((720 + 4 * omegaDeg + 30) / 60, 16, 21);
-    *outDay = sunrise;
-    *outSunset = sunset;
-    *outNight = TigleDim::ClampInt(sunset + 2, 18, 23);
+    int srMin = 0, ssMin = 0;
+    TigleDim::ComputeSunTimesMinutes(st, g_config.latitudeX100, g_config.longitudeX100, &srMin, &ssMin);
+    *outDay = (srMin + 30) / 60;
+    *outSunset = (ssMin + 30) / 60;
+    *outNight = TigleDim::ClampInt(*outSunset + 2, 18, 23);
 }
 
-// Returns 0 (Day) .. 1000 (Full Night) with gradual hourly sunset ramp between sunsetHour and nightStartHour.
+// Returns 0 (Day) .. 1000 (Full Night) with gradual sunset ramp between sunset and night start.
 int ComputeNightPermille(const SYSTEMTIME& st) {
-    int day = 7, sunset = 17, night = 19;
-    GetEffectiveSunHours(st, &day, &sunset, &night);
+    if (g_config.useSeasonalSun) {
+        int srMin = 0, ssMin = 0;
+        TigleDim::ComputeSunTimesMinutes(st, g_config.latitudeX100, g_config.longitudeX100, &srMin, &ssMin);
+        int nightMin = ssMin + 120;
+        int nowMin = st.wHour * 60 + st.wMinute;
+        if (nowMin >= srMin && nowMin < ssMin) return 0;
+        if (nowMin >= nightMin || nowMin < srMin) return 1000;
+        return TigleDim::ClampInt(((nowMin - ssMin) * 1000) / 120, 0, 1000);
+    }
+
+    int day = g_config.dayStartHour;
+    int sunset = g_config.sunsetHour;
+    int night = g_config.nightStartHour;
     int hour = st.wHour;
 
     if (day < sunset && sunset <= night) {
@@ -408,19 +371,20 @@ void StepFadeTick(HWND hwnd) {
     }
 
     ++g_fade.step;
-    int permille = TigleDim::ClampInt((g_fade.step * 1000) / kFadeTotalSteps, 0, 1000);
+    int total = (g_fade.totalSteps > 0) ? g_fade.totalSteps : 1;
+    int permille = TigleDim::ClampInt((g_fade.step * 1000) / total, 0, 1000);
 
     for (int i = 0; i < g_monitors.count; ++i) {
         auto& m = g_monitors.items[i];
-        if (m.supportsBrightness) {
+        if (g_config.autoBrightness && m.supportsBrightness) {
             int val = LerpInt(g_fade.startB[i], g_fade.targetB, permille);
             if (val != m.brightness) TigleDim::SetMonitorBrightnessPct(&m, val);
         }
-        if (m.supportsContrast) {
+        if (g_config.autoContrast && m.supportsContrast) {
             int val = LerpInt(g_fade.startC[i], g_fade.targetC, permille);
             if (val != m.contrast) TigleDim::SetMonitorContrastPct(&m, val);
         }
-        if (m.supportsWarmth) {
+        if (g_config.autoWarmth && m.supportsWarmth) {
             int val = LerpInt(g_fade.startW[i], g_fade.targetW, permille);
             if (val != m.warmth) TigleDim::SetMonitorWarmthPct(&m, val);
         }
@@ -430,12 +394,12 @@ void StepFadeTick(HWND hwnd) {
         TigleDim::RefreshFlyout(g_hwndFlyout);
     }
 
-    if (g_fade.step >= kFadeTotalSteps) {
+    if (g_fade.step >= total) {
         StopFade(hwnd);
     }
 }
 
-void ApplyAutoSchedule(HWND hwnd, bool forceApply) {
+void ApplyAutoSchedule(HWND hwnd, bool forceApply, bool instant = true) {
     SYSTEMTIME st = {};
     GetLocalTime(&st);
     int permille = ComputeNightPermille(st);
@@ -453,28 +417,30 @@ void ApplyAutoSchedule(HWND hwnd, bool forceApply) {
             KillTimer(hwnd, SCHEDULE_TIMER_ID);
         }
         StopFade(hwnd);
-        g_lastAppliedHour = -1;
+        g_lastAppliedSlot = -1;
         return;
     }
 
-    if (forceApply || st.wHour != g_lastAppliedHour) {
-        g_lastAppliedHour = st.wHour;
+    int interval = TigleDim::ClampInt(g_config.autoIntervalMin, 1, 60);
+    int slot = (st.wHour * 60 + st.wMinute) / interval;
+    if (forceApply || slot != g_lastAppliedSlot) {
+        g_lastAppliedSlot = slot;
         int targetB = LerpInt(g_config.dayBrightness, g_config.nightBrightness, permille);
         int targetC = LerpInt(g_config.dayContrast, g_config.nightContrast, permille);
         int targetW = (g_warmthPause != WarmthPauseMode::None)
             ? 0
             : LerpInt(g_config.dayWarmth, g_config.nightWarmth, permille);
 
-        if (forceApply) {
+        if ((forceApply && instant) || g_config.fadeSeconds <= 0) {
             StopFade(hwnd);
             for (int i = 0; i < g_monitors.count; ++i) {
-                if (g_monitors.items[i].supportsBrightness) {
+                if (g_config.autoBrightness && g_monitors.items[i].supportsBrightness) {
                     TigleDim::SetMonitorBrightnessPct(&g_monitors.items[i], targetB);
                 }
-                if (g_monitors.items[i].supportsContrast) {
+                if (g_config.autoContrast && g_monitors.items[i].supportsContrast) {
                     TigleDim::SetMonitorContrastPct(&g_monitors.items[i], targetC);
                 }
-                if (g_monitors.items[i].supportsWarmth) {
+                if (g_config.autoWarmth && g_monitors.items[i].supportsWarmth) {
                     TigleDim::SetMonitorWarmthPct(&g_monitors.items[i], targetW);
                 }
             }
@@ -484,6 +450,7 @@ void ApplyAutoSchedule(HWND hwnd, bool forceApply) {
         } else {
             g_fade.active = true;
             g_fade.step = 0;
+            g_fade.totalSteps = TigleDim::ClampInt(g_config.fadeSeconds * 2, 1, 240);
             g_fade.targetB = targetB;
             g_fade.targetC = targetC;
             g_fade.targetW = targetW;
@@ -492,14 +459,17 @@ void ApplyAutoSchedule(HWND hwnd, bool forceApply) {
                 g_fade.startC[i] = g_monitors.items[i].contrast;
                 g_fade.startW[i] = g_monitors.items[i].warmth;
             }
-            SetTimer(hwnd, FADE_TIMER_ID, 250, nullptr);
+            SetTimer(hwnd, FADE_TIMER_ID, kFadeTickMs, nullptr);
         }
     }
 
-    // Wake up once at the next top of the hour (:00)
-    int remainingMs = (60 - st.wMinute) * 60000 - st.wSecond * 1000 - st.wMilliseconds;
+    int nowSec = st.wMinute * 60 + st.wSecond;
+    int intervalSec = interval * 60;
+    int remSec = intervalSec - (nowSec % intervalSec);
+    if (remSec < 1) remSec = intervalSec;
+    int remainingMs = remSec * 1000 - st.wMilliseconds;
     if (remainingMs < 1000 || remainingMs > 3600000) {
-        remainingMs = 3600000;
+        remainingMs = intervalSec * 1000;
     }
     SetTimer(hwnd, SCHEDULE_TIMER_ID, static_cast<UINT>(remainingMs), nullptr);
 }
@@ -541,10 +511,12 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
             } else if (lParam == WM_RBUTTONUP || lParam == WM_CONTEXTMENU) {
                 TigleDim::ShowTrayMenu(hwnd, g_config.syncAll, g_config.showContrast, g_config.showWarmth,
                                        g_config.linkBoth, g_config.autoSchedule,
+                                       g_config.autoBrightness, g_config.autoContrast, g_config.autoWarmth,
                                        g_warmthPause == WarmthPauseMode::OneHour,
                                        g_warmthPause == WarmthPauseMode::UntilSunrise,
                                        g_config.stepPercent, g_config.contrastStepPercent,
-                                       g_config.presets, g_config.presetCount);
+                                       g_config.presets, g_config.presetCount,
+                                       g_config.locationName);
             }
             return 0;
         }
@@ -584,7 +556,27 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
                 case TigleDim::ID_TRAY_AUTO_SCHEDULE:
                     g_config.autoSchedule = !g_config.autoSchedule;
                     TigleDim::SaveConfigBool(L"AutoSchedule", g_config.autoSchedule);
-                    ApplyAutoSchedule(hwnd, true);
+                    ApplyAutoSchedule(hwnd, true, false);
+                    break;
+                case TigleDim::ID_TRAY_AUTO_BRIGHTNESS:
+                    g_config.autoBrightness = !g_config.autoBrightness;
+                    TigleDim::SaveConfigBool(L"AutoBrightness", g_config.autoBrightness);
+                    if (g_config.autoSchedule) ApplyAutoSchedule(hwnd, true, false);
+                    break;
+                case TigleDim::ID_TRAY_AUTO_CONTRAST:
+                    g_config.autoContrast = !g_config.autoContrast;
+                    TigleDim::SaveConfigBool(L"AutoContrast", g_config.autoContrast);
+                    if (g_config.autoSchedule) ApplyAutoSchedule(hwnd, true, false);
+                    break;
+                case TigleDim::ID_TRAY_AUTO_WARMTH:
+                    g_config.autoWarmth = !g_config.autoWarmth;
+                    TigleDim::SaveConfigBool(L"AutoWarmth", g_config.autoWarmth);
+                    if (g_config.autoSchedule) ApplyAutoSchedule(hwnd, true, false);
+                    break;
+                case TigleDim::ID_TRAY_SET_LOCATION:
+                    TigleDim::ShowLocationDialog(hwnd, &g_config, [](HWND hOwner) {
+                        ApplyAutoSchedule(hOwner, true);
+                    });
                     break;
                 case TigleDim::ID_TRAY_WARMTH_PAUSE_1H:
                     g_warmthPause = (g_warmthPause == WarmthPauseMode::OneHour)
@@ -780,8 +772,11 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0)) {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
+        HWND hLoc = TigleDim::GetLocationDialogHwnd();
+        if (!hLoc || !IsDialogMessageW(hLoc, &msg)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
     }
 
     if (hMutex) {

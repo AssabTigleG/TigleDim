@@ -12,6 +12,7 @@ set(SOURCES
     src/flyout.cpp
     src/config.cpp
     src/tray.cpp
+    src/location.cpp
     src/crt_stubs.cpp
     src/resource.rc
 )
